@@ -1,4 +1,4 @@
-# Inferon
+# Inferon LLMOps
 
 A proxy that sits between your app and an AI provider. It speaks the OpenAI API, so
 your existing client keeps working. It records what every request really costs,
@@ -151,7 +151,7 @@ for chunk in client.chat.completions.create(
 ```
 
 Point your existing OpenAI SDK code at the base URL and key above. It works
-unchanged : Inferon is a drop-in proxy.
+unchanged : Inferon LLMOps is a drop-in proxy.
 
 ## Quickstart (Docker)
 
@@ -390,14 +390,14 @@ src/lib.rs       composition root: AppState, router, proxy hot path, streaming
 src/main.rs      wiring (env, Postgres pool, worker)
 db/init/         idempotent migrations (001 schema … 016 provider metadata)
 web/             Next.js human surfaces (landing, dashboard, one operator console);
-                 Inferon-owned shell (ITEM-049)
+                 Inferon LLMOps-owned shell (ITEM-049)
 .backlog/        product backlog (single ranked list) + archived items + refinement log
 wiki/ raw/       design knowledge base (Karpathy-style wiki + immutable sources)
 ```
 
 ## Licence
 
-Inferon is open source under the **GNU Affero General Public License, version 3
+Inferon LLMOps is open source under the **GNU Affero General Public License, version 3
 only** (AGPL-3.0-only). In plain terms:
 
 - You can read, change, and run the code, and host it for your own users, for free.

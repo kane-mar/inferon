@@ -1,6 +1,6 @@
 # 5xx and the fallback chain
 
-A `5xx` from Inferon is either the provider's own error, passed through, or a `502` of
+A `5xx` from Inferon LLMOps is either the provider's own error, passed through, or a `502` of
 ours that means nothing was sent at all. The fallback chain changes what you receive.
 
 ## Symptom
@@ -24,7 +24,7 @@ Your client gets a `5xx`, and the body is one of three things:
 - **The provider's own body, with its status.** The call reached the provider and it
   failed. `502`, `503` and `500` from the provider arrive unchanged, with the
   provider's `type` and message.
-- **`upstream_error` with `502`.** Inferon could not connect at all: refused, wrong
+- **`upstream_error` with `502`.** Inferon LLMOps could not connect at all: refused, wrong
   host, TLS failure, or a timeout. No provider saw the request. Nothing was billed.
 - **A different error than the model you asked for.** A fallback step ran and failed
   too. You are seeing the last attempt's error, because an exhausted chain serves the

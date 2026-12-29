@@ -49,7 +49,7 @@ For **the provider's**:
 1. Open **Routing → Fallback chain** and add a step whose **Handles** includes `429`.
    The next step runs instead of returning the refusal.
 2. Or back off for the time the provider gives you and retry.
-3. If it repeats at normal volume, the provider's plan is the limit, not Inferon.
+3. If it repeats at normal volume, the provider's plan is the limit, not Inferon LLMOps.
 
 ## How to confirm it worked
 

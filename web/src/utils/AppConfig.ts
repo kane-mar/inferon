@@ -19,7 +19,7 @@ const locales = [
 
 /** Centralized application configuration */
 export const AppConfig = {
-  name: 'Inferon',
+  name: 'Inferon LLMOps',
   i18n: {
     locales,
     defaultLocale: 'en',

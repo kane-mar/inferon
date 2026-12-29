@@ -41,7 +41,7 @@ The gateway could not open a connection to the base URL. In order of likelihood:
 4. **For TLS**, use a certificate the gateway trusts, or terminate TLS at a proxy you
    control.
 5. **If it is a `local` model on a laptop**, run the self-hosted stack instead
-   ([Inferon on your own network](../inferon-self-hosted.md)) : the cloud cannot reach your
+   ([Inferon LLMOps on your own network](../inferon-self-hosted.md)) : the cloud cannot reach your
    loopback.
 
 ## How to confirm it worked

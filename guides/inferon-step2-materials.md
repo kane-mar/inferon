@@ -1,4 +1,4 @@
-# Inferon: Step 2 materials: first messages + interview guide
+# Inferon LLMOps: Step 2 materials: first messages + interview guide
 
 This is the working kit for turning the Step 1 leads (HN Ask HN threads, r/SaaS
 posts, X accounts once you are logged in) into real conversations. Every message

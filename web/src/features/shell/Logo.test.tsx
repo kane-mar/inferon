@@ -7,9 +7,9 @@ import { page } from 'vitest/browser';
 import { Logo } from './Logo';
 
 describe('Logo', () => {
-  it('renders the Inferon wordmark', async () => {
+  it('renders the Inferon LLMOps wordmark', async () => {
     await render(<Logo />);
 
-    expect(page.getByText('Inferon')).toBeInTheDocument();
+    expect(page.getByText('Inferon LLMOps')).toBeInTheDocument();
   });
 });

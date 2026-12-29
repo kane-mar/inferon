@@ -86,10 +86,10 @@ needs no credential, and its traces are costed at zero.
 
 Two things matter:
 
-- **The gateway must be able to reach the URL.** If you run Inferon in the cloud, a
+- **The gateway must be able to reach the URL.** If you run Inferon LLMOps in the cloud, a
   `http://127.0.0.1:8080/v1` endpoint is the *container's* loopback, not your machine.
   Expose the model on the network, or run the self-hosted stack
-  ([Inferon on your own network](../inferon-self-hosted.md)).
+  ([Inferon LLMOps on your own network](../inferon-self-hosted.md)).
 - **Use HTTPS if the URL is public.** Plain HTTP over the internet is a credential
   leak waiting to happen, and providers behind TLS terminate it for you.
 

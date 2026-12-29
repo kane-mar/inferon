@@ -1,8 +1,8 @@
-# The Inferon cost audit: what we can *show* before we pitch
+# The Inferon LLMOps cost audit: what we can *show* before we pitch
 
-This is the value-first document. It describes the concrete, honest thing Inferon can
+This is the value-first document. It describes the concrete, honest thing Inferon LLMOps can
 pull out of a company's AI traffic and hand back as a free, personal cost audit
-*before* anyone asks for a sale. Every finding maps to a field Inferon already
+*before* anyone asks for a sale. Every finding maps to a field Inferon LLMOps already
 records (see `src/linter.rs`, `src/cost.rs`, `src/telemetry.rs`). Nothing here is
 aspirational or invented; it is the data the proxy already keeps, written up as a
 leak report for a customer.
@@ -24,7 +24,7 @@ The most important line to say to a founder:
 
 ## Finding 1: A model that is too big for the job
 
-**What Inferon detects** (linter rule A): a frontier model that has a cheaper
+**What Inferon LLMOps detects** (linter rule A): a frontier model that has a cheaper
 partner configured : `gpt-4o` → `gpt-4o-mini`, `deepseek-v4-pro` →
 `deepseek-flash` : answering calls with `prompt_tokens < 100` **and**
 `completion_tokens < 50`.
@@ -42,7 +42,7 @@ request type is a decision.
 
 ## Finding 2: A frontier model used on plain text
 
-**What Inferon detects** (linter rule C): a frontier model with a cheaper partner
+**What Inferon LLMOps detects** (linter rule C): a frontier model with a cheaper partner
 used for simple unstructured text : no tools, functions or `response_format`, plain
 string messages under about 3,000 characters.
 
@@ -59,7 +59,7 @@ to the corner shop" , and we show them before the bill does.
 
 ## Finding 3: A big system prompt that is never cached
 
-**What Inferon detects** (linter rule B): the same system prompt (same hash)
+**What Inferon LLMOps detects** (linter rule B): the same system prompt (same hash)
 repeating **2× or more** at **4,000 prompt tokens or more**, with
 `cached_prompt_tokens == 0`. That means the provider charges for the whole opening
 text on every single call.
@@ -77,7 +77,7 @@ know caching exists. Naming it gives them the "oh, *that* is why" moment.
 
 ## Finding 4: Savings the router already captured (our strongest finding)
 
-**What Inferon computes** (`savings_usd`, `savings_kind`, `router_event`,
+**What Inferon LLMOps computes** (`savings_usd`, `savings_kind`, `router_event`,
 `cache_affinity`): the estimated saving from routing a request down to a cheaper
 model, or from keeping a cached prompt warm. In other words, what a smart proxy
 recovers and a plain pass-through cannot.
@@ -97,7 +97,7 @@ competitor research found.**
 
 ## Finding 5: What actually caused the bill (model, provider, key)
 
-**What Inferon computes** (dashboard `summary`, `by_model`, `by_provider`,
+**What Inferon LLMOps computes** (dashboard `summary`, `by_model`, `by_provider`,
 `by_prompt`, and the fields on each trace): real spend split by model, provider and
 API key. It also reports error rates and p50/p95 time to first token.
 
@@ -113,7 +113,7 @@ the conversation for Findings 1–4.
 
 ## Finding 6: Quality and failures (trust, not only cost)
 
-**What Inferon computes** (`outcome`, `error_class`, `truncated`, quality thumbs):
+**What Inferon LLMOps computes** (`outcome`, `error_class`, `truncated`, quality thumbs):
 whether a response was `ok`, `empty`, `refused`, `error` or `truncated`, and why a
 request failed (`upstream_429`, `client_abort`, `timeout`, `guard`, …).
 
@@ -135,14 +135,14 @@ The cost audit is not a document you *send*. It is a **menu of six named finding
 each one sentence long, tied to their traffic and to a dollar figure. The
 value-first approach:
 
-1. **Look at their real traffic** : they point their SDK at Inferon, or give us a
+1. **Look at their real traffic** : they point their SDK at Inferon LLMOps, or give us a
    read-only window; the proxy already collects this as a drop-in.
 2. **Name the one finding that hurts most** : usually Finding 5 first (the bill
    explainer), then 1, 2 or 3.
 3. **Lead with that number, not with the product.**
 
 This is the "free $100 resource" from Step 3 of the validation framework. The audit
-is genuinely useful, it needs Inferon's place on the request path, and it is given
+is genuinely useful, it needs Inferon LLMOps's place on the request path, and it is given
 away *before* the sale.
 
 ## The honest limit (do not overclaim)

@@ -39,7 +39,7 @@ provider**.
 | **API key** | the key from your provider account |
 
 Press **Add provider**, then **Test** on the new row. **Connected : N models** means
-Inferon reached the provider and read its model list. **Cannot reach it** means the
+Inferon LLMOps reached the provider and read its model list. **Cannot reach it** means the
 URL, the key or your network is wrong.
 
 The gateway runs on your provider account, not on a shared one. A key from your
@@ -107,7 +107,7 @@ prompt capture, the prompt and the answer are saved too.
 
 ## Next steps
 
-- [Move an existing SDK to Inferon](move-an-sdk.md) : Python, Node or curl, two lines.
-- [Inferon on your own network](../inferon-self-hosted.md) : run the same stack yourself.
+- [Move an existing SDK to Inferon LLMOps](move-an-sdk.md) : Python, Node or curl, two lines.
+- [Inferon LLMOps on your own network](../inferon-self-hosted.md) : run the same stack yourself.
 
 _Last verified 2026-11-05 against the live host (master f2165a3)._

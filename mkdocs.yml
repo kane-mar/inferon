@@ -1,7 +1,7 @@
 # The documentation site (ITEM-112). `guides/` is the docs directory, so a page is
 # written once: it is what GitHub renders and what this builds. The two sales working
 # documents are excluded, not copied elsewhere.
-site_name: Inferon
+site_name: Inferon LLMOps
 site_description: One OpenAI-compatible endpoint in front of every model, with true cost numbers and cost protection.
 docs_dir: guides
 # ITEM-112: hosted on GitHub Pages, because the repository is public. The project

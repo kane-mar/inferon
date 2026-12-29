@@ -1,6 +1,6 @@
 # Storing payloads, keeping them, and hiding personal data
 
-Inferon stores costs and outcomes for every request either way. Whether it stores the
+Inferon LLMOps stores costs and outcomes for every request either way. Whether it stores the
 **prompt and the answer** is your choice, because that is what a dataset is made of.
 
 ## The capture switch

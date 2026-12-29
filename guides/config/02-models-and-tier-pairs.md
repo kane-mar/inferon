@@ -1,6 +1,6 @@
 # Models, cheaper pairs and what "expensive" means here
 
-Inferon does not decide what a model costs. It prices each request from a table and
+Inferon LLMOps does not decide what a model costs. It prices each request from a table and
 uses your settings to decide which model serves it. This page is about that second
 part.
 

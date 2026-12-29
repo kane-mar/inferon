@@ -1,4 +1,4 @@
-# Inferon guides
+# Inferon LLMOps guides
 
 Start here if you have just signed in, or if something has stopped working. Every
 page is a task: it names the dashboard page or the command you need, shows what a
@@ -9,7 +9,7 @@ good result looks like, and says what to check when you get something else.
 | Page | What it gets you |
 |---|---|
 | [Your first request](using/first-request.md) | Sign in, create a key, add a provider and see the request in the dashboard. About five minutes. |
-| [Move an existing SDK to Inferon](using/move-an-sdk.md) | Change two lines in Python, Node or curl. Nothing else in your code moves. |
+| [Move an existing SDK to Inferon LLMOps](using/move-an-sdk.md) | Change two lines in Python, Node or curl. Nothing else in your code moves. |
 
 ## Configuration, in the order a new workspace needs it
 
@@ -45,7 +45,7 @@ to confirm it, and when to stop and ask.
 
 | Page | What it gets you |
 |---|---|
-| [Inferon on your own network](inferon-self-hosted.md) | Install the same images on your own Docker host: install, workspace, local model, backup, upgrade, air-gapped hosts, support boundary. |
+| [Inferon LLMOps on your own network](inferon-self-hosted.md) | Install the same images on your own Docker host: install, workspace, local model, backup, upgrade, air-gapped hosts, support boundary. |
 
 ## How to read a page
 

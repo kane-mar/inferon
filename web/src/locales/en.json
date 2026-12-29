@@ -1,6 +1,6 @@
 {
   "Index": {
-    "meta_title": "Inferon: see what every AI request really costs",
+    "meta_title": "Inferon LLMOps: see what every AI request really costs",
     "meta_description": "A gateway that works with the OpenAI API. It measures, protects and routes your AI traffic, so you always see the real cost and stay inside your budget."
   },
   "Navbar": {
@@ -16,7 +16,7 @@
   "Hero": {
     "badge": "Works with the OpenAI API",
     "title": "Know what every AI request <important>really costs</important>.",
-    "description": "Inferon sits between your app and the AI providers. It measures each request, protects your budget and moves traffic to cheaper models: and your current OpenAI client keeps working unchanged.",
+    "description": "Inferon LLMOps sits between your app and the AI providers. It measures each request, protects your budget and moves traffic to cheaper models: and your current OpenAI client keeps working unchanged.",
     "primary_button": "Sign in with GitHub",
     "secondary_button": "View source"
   },
@@ -26,7 +26,7 @@
     "feature1_title": "The real cost of each request",
     "feature1_description": "Every request stores its token counts and what the provider charged, in exact dollars and cents: never a rounded estimate.",
     "feature2_title": "Budget protection",
-    "feature2_description": "Set a budget for each workspace. When it runs low, Inferon switches to a cheaper model instead of letting the bill run past the limit.",
+    "feature2_description": "Set a budget for each workspace. When it runs low, Inferon LLMOps switches to a cheaper model instead of letting the bill run past the limit.",
     "feature3_title": "Output checker",
     "feature3_description": "Checks that the JSON a model sends back matches the shape you asked for, and fixes it. If it still fails, the request is retried on a stronger model.",
     "feature4_title": "Works with the OpenAI API",
@@ -49,15 +49,15 @@
   },
   "SignIn": {
     "meta_title": "Sign in",
-    "meta_description": "Sign in to Inferon with GitHub."
+    "meta_description": "Sign in to Inferon LLMOps with GitHub."
   },
   "SignUp": {
     "meta_title": "Sign up",
-    "meta_description": "Create your Inferon workspace with GitHub."
+    "meta_description": "Create your Inferon LLMOps workspace with GitHub."
   },
   "DashboardLayout": {
-    "meta_title": "Inferon Dashboard",
-    "meta_description": "Your Inferon cost and routing dashboard."
+    "meta_title": "Inferon LLMOps Dashboard",
+    "meta_description": "Your Inferon LLMOps cost and routing dashboard."
   },
   "DashboardNav": {
     "home": "Dashboard",
@@ -462,7 +462,7 @@
     "connect_key_once": "Copy this key now",
     "connect_copy": "Copy",
     "connect_copied": "Copied",
-    "connect_step": "Point your client at Inferon",
+    "connect_step": "Point your client at Inferon LLMOps",
     "connect_base_url": "Base URL",
     "connect_key": "API key",
     "connect_model_label": "Model",

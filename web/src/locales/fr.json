@@ -1,6 +1,6 @@
 {
   "Index": {
-    "meta_title": "Inferon: voyez le coût réel de chaque requête d’IA",
+    "meta_title": "Inferon LLMOps: voyez le coût réel de chaque requête d’IA",
     "meta_description": "Une passerelle compatible avec l’API OpenAI. Elle mesure, protège et oriente votre trafic d’IA pour que vous voyiez toujours le coût réel et restiez dans votre budget."
   },
   "Navbar": {
@@ -16,7 +16,7 @@
   "Hero": {
     "badge": "Compatible avec l’API OpenAI",
     "title": "Sachez ce que chaque requête d’IA <important>coûte vraiment</important>.",
-    "description": "Inferon se place entre votre application et les fournisseurs d’IA. Il mesure chaque requête, protège votre budget et envoie le trafic vers des modèles moins chers: et votre client OpenAI actuel continue de fonctionner sans changement.",
+    "description": "Inferon LLMOps se place entre votre application et les fournisseurs d’IA. Il mesure chaque requête, protège votre budget et envoie le trafic vers des modèles moins chers: et votre client OpenAI actuel continue de fonctionner sans changement.",
     "primary_button": "Se connecter avec GitHub",
     "secondary_button": "Voir le code source"
   },
@@ -26,7 +26,7 @@
     "feature1_title": "Le coût réel de chaque requête",
     "feature1_description": "Chaque requête enregistre son nombre de tokens et ce que le fournisseur a facturé, en dollars et cents exacts: jamais une estimation arrondie.",
     "feature2_title": "Protection du budget",
-    "feature2_description": "Fixez un budget par espace de travail. Quand il baisse, Inferon passe à un modèle moins cher au lieu de laisser la facture dépasser la limite.",
+    "feature2_description": "Fixez un budget par espace de travail. Quand il baisse, Inferon LLMOps passe à un modèle moins cher au lieu de laisser la facture dépasser la limite.",
     "feature3_title": "Vérificateur de sortie",
     "feature3_description": "Vérifie que le JSON renvoyé par un modèle a bien la forme demandée, et le corrige. S’il échoue encore, la requête est renvoyée à un modèle plus puissant.",
     "feature4_title": "Compatible avec l’API OpenAI",
@@ -49,15 +49,15 @@
   },
   "SignIn": {
     "meta_title": "Connexion",
-    "meta_description": "Connectez-vous à Inferon avec GitHub."
+    "meta_description": "Connectez-vous à Inferon LLMOps avec GitHub."
   },
   "SignUp": {
     "meta_title": "Inscription",
-    "meta_description": "Créez votre espace de travail Inferon avec GitHub."
+    "meta_description": "Créez votre espace de travail Inferon LLMOps avec GitHub."
   },
   "DashboardLayout": {
-    "meta_title": "Tableau de bord Inferon",
-    "meta_description": "Votre tableau de bord Inferon des coûts et du routage."
+    "meta_title": "Tableau de bord Inferon LLMOps",
+    "meta_description": "Votre tableau de bord Inferon LLMOps des coûts et du routage."
   },
   "DashboardNav": {
     "home": "Tableau de bord",
@@ -462,7 +462,7 @@
     "connect_key_once": "Copiez cette clé",
     "connect_copy": "Copier",
     "connect_copied": "Copié",
-    "connect_step": "Pointer votre client vers Inferon",
+    "connect_step": "Pointer votre client vers Inferon LLMOps",
     "connect_base_url": "URL de base",
     "connect_key": "Clé API",
     "connect_model_label": "Modèle",

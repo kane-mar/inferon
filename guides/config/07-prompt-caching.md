@@ -2,7 +2,7 @@
 
 Caching here is the **provider's** prompt cache, not ours. When you send the same long
 prefix again, a system prompt, a document, a tool schema, the provider can serve that
-part from cache at a fraction of the input price. Inferon reports what it was charged and
+part from cache at a fraction of the input price. Inferon LLMOps reports what it was charged and
 what that saved; it cannot make a prompt cacheable.
 
 ## What the numbers mean

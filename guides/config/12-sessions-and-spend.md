@@ -22,7 +22,7 @@ hardware, not an unknown model.
 
 ## Sessions: what one user transaction cost
 
-Requests are the wrong unit for an agent. Send `X-Inferon-Session-Id` (any bounded
+Requests are the wrong unit for an agent. Send `X-Inferon LLMOps-Session-Id` (any bounded
 printable id) with every call of one transaction and **Overview → Sessions** groups them:
 
 ```json

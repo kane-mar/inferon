@@ -1,4 +1,4 @@
-# Inferon on your own network (self-hosted)
+# Inferon LLMOps on your own network (self-hosted)
 
 This is the same image the hosted service runs, on your own Docker host: the proxy,
 the dashboard, Postgres and Redis. Nothing leaves your network, and nothing calls

@@ -1,4 +1,4 @@
-# Move an existing SDK to Inferon
+# Move an existing SDK to Inferon LLMOps
 
 You change two values: the base URL and the API key. Model names, messages, tools
 and streaming stay exactly as they are. This page shows the two values in Python,
@@ -105,7 +105,7 @@ with no Anthropic provider and the answer is:
 
 1. **The base URL ends in `/chat/completions`.** The SDK adds that path itself. The
    base URL ends at `/v1`.
-2. **The provider key is in the SDK.** The SDK needs the Inferon key. The provider
+2. **The provider key is in the SDK.** The SDK needs the Inferon LLMOps key. The provider
    key lives only in **Providers**.
 3. **The model is not enabled.** The error names the model; enable it on the
    provider, or use an id from `GET /v1/models`.
