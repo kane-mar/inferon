@@ -1,5 +1,16 @@
 # Refinement Log
 
+## 2026-12-29 — ITEM-161 delivered: Overview as the one-page decision summary
+
+The dashboard is now the four-band decision page: value KPIs with deltas,
+Safety + Quality verdicts against the stated thresholds, ranked "Do this next"
+actions linked to their control, top cost drivers + spent-vs-saved chart, and a
+"What changed" feed. The five-metric chart tabs moved to Bill and Quality. Three
+pre-existing defects surfaced while wiring it: the Quality page ignored `?days=`,
+the Runtime band boundary labels were empty strings, and the brand-rename pass had
+renamed a literal header in the guides. All fixed. Nothing pullable is left at the
+top beyond ITEM-159 and ITEM-160.
+
 ## 2026-12-29 — ITEM-112 closed: docs live on GitHub Pages
 
 The docs site had been marked "blocked on PO host choice" since 2026-11-05, but

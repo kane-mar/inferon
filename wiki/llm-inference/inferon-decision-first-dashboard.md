@@ -60,3 +60,5 @@ what to do. The value case (ITEM-140) leads, but still as numbers.
 - [Where Inferon wins, and what the interface should therefore show](inferon-pmf-and-interface.md)
 - [AI Cost Optimization as a Service: Inferon and Performance-Based Pricing](inferon-savings-based-pricing.md)
 - [Inferon and the LLMOps / AI Infrastructure Engineer Role](inferon-llmops-persona.md)
+
+Status 2026-12-29: ITEM-161 delivered — the Overview is the four-band decision page and the metric chart tabs moved to Bill and Quality.

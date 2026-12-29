@@ -40,3 +40,14 @@ action.
 PDF export, changes to the operator console.
 
 **Source:** PO feedback, 2026-12-29, after `wiki/llm-inference/inferon-decision-first-dashboard.md`.
+
+---
+
+## Delivered (2026-12-29)
+
+- **Overview rebuilt** (`web/src/app/[locale]/(auth)/dashboard/page.tsx`) as four bands: the three value KPIs (spent, saved, prevented) each with a delta against the previous period; a **Safety** verdict card (budget %, error rate, p95 TTFT — each with its target/basis and a status word from the shared thresholds) beside a **Quality** card (pass rate, checker fallbacks); **Do this next** (ranked, priced actions with evidence and one button to the control, "No action needed" rendered); **Where the money goes** (top 3 models with share bars + one spent-vs-saved chart); **What changed** (alerts, breaker trips, settings changes, policy versions, routing events over the window). Each report is fetched with its own failure catch, so a failing report costs its band, never the page (AC6).
+- **Pure decision logic** (`web/src/libs/dashboardDecision.ts`, 13 unit tests): `safetyVerdicts` (budget 85%/100% boundaries, error-rate and p95 thresholds, neutral/unset), `nextActions` (severity 0 failures/risks — errors, latency, breaker, budget; 1 money — waste, lint; 2 hygiene — unlimited keys; priced first; capped at 4), `topDrivers` (top 3 by spend with shares).
+- **Chart tabs moved** to the Bill and Quality pages via `UsageChart` (five metrics, `MetricTabs` now takes `basePath`/`days`); the Overview keeps only the spent-vs-saved trend (`SpentSavedChart`).
+- **Backend**: `GET /v1/dashboard/api/changes?days=` (session-scoped feed: alerts, `config_audit` [settings rows owner-only], routing events, policy versions) reusing `incidents::timeline_for` + new `policy_entries`; `timeseries` points gained `saved_usd` (router + fallback + cache + prune per day) for the spent-vs-saved chart.
+- **Small fixes found on the way**: the Quality page's quality query ignored `?days=` (hard-coded 30); `RuntimePage.band_under` / `band_over` were empty strings, so the band boundary labels rendered blank (filled with `{tokens}` templates, which also clears i18n-check); guides referencing the old Overview numbers now point at Spend; the brand rename's guide pass had renamed the literal header `X-Inferon-Session-Id` — restored.
+- **Gates**: Rust 638 tests, clippy clean; web tsc / eslint / i18n-check / knip clean, 224 unit tests, `next build --webpack` green; `check-guides.py` ok.
