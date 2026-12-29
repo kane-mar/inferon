@@ -180,3 +180,37 @@
             FireAction::Idle
         );
     }
+
+    #[test]
+    fn each_class_carries_the_threshold_it_was_judged_against() {
+        let t = AlertThresholds::defaults();
+        assert_eq!(
+            threshold_for(ERROR_RATE, &t),
+            serde_json::json!({"error_rate": "0.5", "min_requests": 20})
+        );
+        assert_eq!(
+            threshold_for(LATENCY_REGRESSION, &t),
+            serde_json::json!({"latency_multiplier": 3.0})
+        );
+        assert_eq!(
+            threshold_for(&format!("provider_error:{}", uuid::Uuid::nil()), &t),
+            serde_json::json!({"error_rate": "0.5", "min_requests": 20})
+        );
+        assert_eq!(
+            threshold_for(&format!("provider_latency:{}", uuid::Uuid::nil()), &t),
+            serde_json::json!({"latency_multiplier": 3.0})
+        );
+        assert_eq!(
+            threshold_for(SPEND_VELOCITY, &t),
+            serde_json::json!({"multiplier": "5", "spend_floor_cents": 100})
+        );
+        assert_eq!(
+            threshold_for(WASTE_SPIKE, &t),
+            serde_json::json!({"waste_daily_threshold": 50})
+        );
+        // A monthly limit lives on the event's detail; there is no separate threshold.
+        assert_eq!(
+            threshold_for(&format!("key_spend_limit:{}", uuid::Uuid::nil()), &t),
+            serde_json::json!({})
+        );
+    }

@@ -41,6 +41,7 @@ pub mod affinity;
 pub mod audit;
 pub mod alerts;
 pub mod budget;
+pub mod breaker;
 pub mod capture;
 pub mod config_audit;
 pub mod cost;
@@ -49,6 +50,7 @@ pub mod evolution;
 pub mod guard;
 pub mod heatmap;
 pub mod hotpath;
+pub mod incidents;
 pub mod latency;
 pub mod linter;
 pub mod loadbalance;
@@ -64,6 +66,7 @@ pub mod router;
 pub mod routing;
 pub mod signatures;
 pub mod usage;
+pub mod webhooks;
 // Stores (trait seam + Postgres + in-memory).
 pub mod models;
 pub mod providers;
@@ -130,6 +133,9 @@ pub struct AppState {
     pub policy_store: Arc<dyn policy::PolicyStore>,
     /// ITEM-108: append-only audit of owner-only control-plane changes.
     pub config_audit: Arc<dyn config_audit::ConfigAuditStore>,
+    /// ITEM-157: the request path's view of tripped providers (kept in step by
+    /// the breaker worker; hydrated from Postgres at startup).
+    pub breakers: Arc<breaker::Breakers>,
     pub telemetry_tx: mpsc::Sender<TraceMessage>,
     /// Operator credential (env `OPERATOR_API_KEY`): grants the platform-wide
     /// dashboard views. `None` disables operator access entirely (ITEM-013).
@@ -253,6 +259,22 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/v1/dashboard/api/operator/by-prompt", get(dashboard::operator_by_prompt))
         .route("/v1/dashboard/api/operator/alerts", get(dashboard::operator_alerts))
         .route("/v1/dashboard/api/operator/guard", get(dashboard::operator_guard))
+        .route(
+            "/v1/dashboard/api/operator/incidents",
+            get(dashboard::operator_incidents),
+        )
+        .route(
+            "/v1/dashboard/api/operator/slo",
+            get(dashboard::operator_slo),
+        )
+        .route(
+            "/v1/dashboard/api/operator/breakers",
+            get(dashboard::operator_breakers),
+        )
+        .route(
+            "/v1/dashboard/api/operator/breakers/:provider_id",
+            post(dashboard::operator_breaker_set),
+        )
         .route("/v1/dashboard/api/operator/metrics", get(dashboard::operator_metrics))
         .route(
             "/v1/dashboard/api/operator/evolution",
@@ -285,6 +307,18 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/v1/dashboard/api/operator/keys/:key_id/revoke",
             post(dashboard::operator_key_revoke),
+        )
+        .route(
+            "/v1/dashboard/api/webhooks",
+            get(dashboard::tenant_webhooks).post(dashboard::tenant_webhook_create),
+        )
+        .route(
+            "/v1/dashboard/api/webhooks/:id/remove",
+            post(dashboard::tenant_webhook_remove),
+        )
+        .route(
+            "/v1/dashboard/api/webhooks/:id/test",
+            post(dashboard::tenant_webhook_test),
         )
         .route(
             "/v1/dashboard/api/keys",

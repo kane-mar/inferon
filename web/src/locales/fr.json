@@ -249,7 +249,37 @@
     "objective_quality": "Qualité",
     "prompt_waste": "Gaspillage de prompt",
     "enable_pruning": "Activer l’élagage",
-    "pruning_on": "Élagage actif"
+    "pruning_on": "Élagage actif",
+    "breakers": "Disjoncteurs des fournisseurs",
+    "provider": "Fournisseur",
+    "reason": "Raison",
+    "breaker_healthy": "Sain",
+    "breaker_tripped": "Déclenché",
+    "breaker_half_open": "Semi-ouvert",
+    "breaker_trip": "Déclencher",
+    "breaker_clear": "Réarmer",
+    "breaker_freeze": "Figer",
+    "breaker_unfreeze": "Dégeler",
+    "error": "Échec de l’enregistrement",
+    "incidents": "Chronologie des incidents",
+    "at": "Quand",
+    "kind": "Type",
+    "detail": "Détail",
+    "slo": "SLO et budget d’erreur",
+    "error_rate": "Taux d’erreur",
+    "error_budget": "Budget d’erreur restant",
+    "slo_met": "Respecté",
+    "slo_breached": "Dépassé",
+    "slo_insufficient": "Échantillon trop petit",
+    "slo_p95": "p95 TTFT · ≤4k tokens",
+    "slo_basis": "Cible · 1 % d’erreurs · p95 TTFT ≤ 2s · ≤4k tokens",
+    "kind_alert_fired": "Alerte",
+    "kind_alert_cleared": "Alerte levée",
+    "kind_breaker_tripped": "Disjoncteur déclenché",
+    "kind_breaker_cleared": "Disjoncteur réarmé",
+    "kind_breaker_half_open": "Disjoncteur semi-ouvert",
+    "kind_config_change": "Réglage modifié",
+    "kind_routing_event": "Routage"
   },
   "ProvidersPage": {
     "title_bar": "Fournisseurs",
@@ -304,7 +334,9 @@
     "key_hint": "Chiffrée, affichée une fois",
     "rotate_key_hint": "Vide : clé inchangée",
     "headers_hint": "Un Name: Value par ligne",
-    "local_hint": "Joignable sur votre réseau"
+    "local_hint": "Joignable sur votre réseau",
+    "breaker_tripped": "Disjoncteur déclenché",
+    "breaker_half_open": "Disjoncteur semi-ouvert"
   },
   "QualityPage": {
     "title_bar": "Qualité",
@@ -316,7 +348,6 @@
     "by_error_class": "Erreurs par cause",
     "class": "Cause",
     "count": "Nombre",
-    "guard_fallback_rate": "Repli du vérificateur",
     "by_model": "Par modèle",
     "by_prompt": "Par groupe de prompts",
     "model": "Modèle",
@@ -444,7 +475,8 @@
     "related_text": "Tous les autres réglages qui changent le traitement des requêtes.",
     "connect_key_step_hint": "Affichée une fois",
     "connect_model_hint": "Modèle de votre première requête",
-    "connect_links_hint": "Les modèles appartiennent au fournisseur qui les sert."
+    "connect_links_hint": "Les modèles appartiennent au fournisseur qui les sert.",
+    "webhooks_title": "Webhooks d’alerte"
   },
   "SpendReportPage": {
     "title_bar": "Facture",
@@ -716,5 +748,25 @@
     "flushed": "Validé par le contrôleur",
     "fallback": "Relancé sur un modèle plus fort",
     "fallback_failed": "Relance échouée"
+  },
+  "WebhooksPanel": {
+    "url_field": "URL",
+    "url_placeholder": "https://hooks.exemple.com/inferon",
+    "families_field": "Familles de signaux",
+    "family_spend": "Dépenses",
+    "family_waste": "Gaspillage",
+    "family_errors": "Erreurs",
+    "family_latency": "Latence",
+    "family_providers": "Fournisseurs",
+    "add": "Ajouter le webhook",
+    "secret_created": "Secret de signature créé",
+    "secret_once": "Affiché une seule fois. Enregistrez-le.",
+    "none": "Aucun webhook.",
+    "last_delivery": "Dernier envoi",
+    "test": "Envoyer un test",
+    "remove": "Supprimer",
+    "test_ok": "Test livré",
+    "test_failed": "Test refusé",
+    "error": "Échec de l’enregistrement"
   }
 }

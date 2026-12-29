@@ -70,7 +70,17 @@ pub async fn tenant_providers(State(state): State<Arc<AppState>>, headers: Heade
     };
     match state.provider_store.list(tenant_id).await {
         Ok(providers) => json_ok(json!({
-            "providers": providers.iter().map(provider_json).collect::<Vec<_>>(),
+            "providers": providers
+                .iter()
+                .map(|provider| {
+                    let mut value = provider_json(provider);
+                    // ITEM-157: why traffic is skipping this provider, if it is.
+                    value["breaker"] = json!({
+                        "state": state.breakers.state_of(provider.id).as_str(),
+                    });
+                    value
+                })
+                .collect::<Vec<_>>(),
             "kinds": crate::providers::PROVIDER_KINDS,
             "role": role,
         })),

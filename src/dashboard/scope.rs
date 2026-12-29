@@ -110,7 +110,7 @@ pub(crate) struct SessionActor {
 impl SessionActor {
     pub(crate) fn audit_actor(&self) -> crate::config_audit::Actor {
         crate::config_audit::Actor {
-            id: self.user_id,
+            id: Some(self.user_id),
             login: self.login.clone(),
         }
     }

@@ -249,7 +249,37 @@
     "objective_quality": "Quality",
     "prompt_waste": "Prompt waste",
     "enable_pruning": "Enable pruning",
-    "pruning_on": "Pruning on"
+    "pruning_on": "Pruning on",
+    "breakers": "Provider circuit breakers",
+    "provider": "Provider",
+    "reason": "Reason",
+    "breaker_healthy": "Healthy",
+    "breaker_tripped": "Tripped",
+    "breaker_half_open": "Half-open",
+    "breaker_trip": "Trip",
+    "breaker_clear": "Clear",
+    "breaker_freeze": "Freeze",
+    "breaker_unfreeze": "Unfreeze",
+    "error": "Could not save",
+    "incidents": "Incident timeline",
+    "at": "When",
+    "kind": "Kind",
+    "detail": "Detail",
+    "slo": "SLO and error budget",
+    "error_rate": "Error rate",
+    "error_budget": "Error budget left",
+    "slo_met": "Met",
+    "slo_breached": "Breached",
+    "slo_insufficient": "Small sample",
+    "slo_p95": "p95 TTFT · ≤4k tokens",
+    "slo_basis": "Target · 1% errors · p95 TTFT ≤ 2s · ≤4k tokens",
+    "kind_alert_fired": "Alert fired",
+    "kind_alert_cleared": "Alert cleared",
+    "kind_breaker_tripped": "Breaker tripped",
+    "kind_breaker_cleared": "Breaker cleared",
+    "kind_breaker_half_open": "Breaker half-open",
+    "kind_config_change": "Setting changed",
+    "kind_routing_event": "Routing"
   },
   "ProvidersPage": {
     "title_bar": "Providers",
@@ -304,7 +334,9 @@
     "key_hint": "Encrypted, shown once",
     "rotate_key_hint": "Blank keeps the current key",
     "headers_hint": "One Name: Value per line",
-    "local_hint": "Reachable on your network"
+    "local_hint": "Reachable on your network",
+    "breaker_tripped": "Breaker tripped",
+    "breaker_half_open": "Breaker half-open"
   },
   "QualityPage": {
     "title_bar": "Quality",
@@ -316,7 +348,6 @@
     "by_error_class": "Errors by cause",
     "class": "Cause",
     "count": "Count",
-    "guard_fallback_rate": "Checker fallback",
     "by_model": "By model",
     "by_prompt": "By prompt group",
     "model": "Model",
@@ -444,7 +475,8 @@
     "related_text": "Everything else that changes how requests are handled.",
     "connect_key_step_hint": "Shown once",
     "connect_model_hint": "Model id for your first request",
-    "connect_links_hint": "Models belong to the provider that serves them."
+    "connect_links_hint": "Models belong to the provider that serves them.",
+    "webhooks_title": "Alert webhooks"
   },
   "SpendReportPage": {
     "title_bar": "Bill",
@@ -716,5 +748,25 @@
     "flushed": "Passed the checker",
     "fallback": "Retried on a stronger model",
     "fallback_failed": "Retry failed"
+  },
+  "WebhooksPanel": {
+    "url_field": "URL",
+    "url_placeholder": "https://hooks.example.com/inferon",
+    "families_field": "Signal families",
+    "family_spend": "Spend",
+    "family_waste": "Waste",
+    "family_errors": "Errors",
+    "family_latency": "Latency",
+    "family_providers": "Providers",
+    "add": "Add webhook",
+    "secret_created": "Signing secret created",
+    "secret_once": "Shown once. Store it now.",
+    "none": "No webhooks yet.",
+    "last_delivery": "Last delivery",
+    "test": "Send test",
+    "remove": "Remove",
+    "test_ok": "Test delivered",
+    "test_failed": "Test refused",
+    "error": "Could not save"
   }
 }

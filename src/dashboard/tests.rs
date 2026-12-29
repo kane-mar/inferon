@@ -46,6 +46,7 @@
             affinity_store: std::sync::Arc::new(crate::affinity::InMemoryAffinityStore::default()),
             policy_store: std::sync::Arc::new(crate::policy::InMemoryPolicyStore::default()),
             config_audit: std::sync::Arc::new(crate::config_audit::InMemoryConfigAuditStore::default()),
+            breakers: std::sync::Arc::new(crate::breaker::Breakers::new()),
             telemetry_tx: tx,
             operator_key: Some("op-secret".to_string()),
             accounts,
@@ -1822,7 +1823,7 @@ async fn a_member_does_not_see_the_audit_trail() {
         .record(
             tenant,
             &crate::config_audit::Actor {
-                id: uuid::Uuid::new_v4(),
+                id: Some(uuid::Uuid::new_v4()),
                 login: "owner-elsewhere".to_string(),
             },
             &[crate::config_audit::change("guard_enabled", &true, &false).expect("change")],

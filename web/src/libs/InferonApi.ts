@@ -468,6 +468,8 @@ export type ProviderRow = {
   /** ITEM-051: last Test-connection result (null = never checked). */
   last_check_at: string | null;
   last_check_ok: boolean | null;
+  /** ITEM-157: circuit breaker state (healthy / tripped / half_open). */
+  breaker?: { state: string };
   created_at: string;
   updated_at: string;
 };
@@ -843,6 +845,102 @@ export type OperatorEvolutionJob = {
 };
 
 export type OperatorEvolution = { jobs: OperatorEvolutionJob[] };
+
+/** ITEM-156: per-workspace signed alert webhooks. */
+export type WebhookLastDelivery = {
+  status: string;
+  at: string | null;
+  http_status: number | null;
+  error: string | null;
+};
+
+export type WebhookRow = {
+  id: string;
+  url: string;
+  families: string[];
+  enabled: boolean;
+  created_at: string;
+  last_delivery: WebhookLastDelivery | null;
+};
+
+export type WebhooksResponse = {
+  webhooks: WebhookRow[];
+  families: string[];
+  role: Role;
+};
+
+export type CreatedWebhook = {
+  id: string;
+  url: string;
+  families: string[];
+  secret: string;
+  secret_shown_once: boolean;
+};
+
+export type WebhookTestResult = {
+  ok: boolean;
+  status: number | null;
+  event_id: string;
+};
+
+/** ITEM-157: provider circuit breakers. */
+export type BreakerState = 'healthy' | 'tripped' | 'half_open';
+
+export type OperatorBreaker = {
+  provider_id: string;
+  tenant_id: string;
+  name: string;
+  state: BreakerState;
+  frozen: boolean;
+  cooldown_until_ms: number | null;
+  last_probe_at_ms: number | null;
+  last_reason: string | null;
+};
+
+export type OperatorBreakers = { breakers: OperatorBreaker[] };
+export type BreakerAction = 'trip' | 'clear' | 'freeze' | 'unfreeze';
+
+/** ITEM-158: incident timeline and per-workspace SLO. */
+export type IncidentTimelineEntry = {
+  at: string;
+  kind: string;
+  tenant_id: string;
+  provider_id: string | null;
+  model: string | null;
+  setting: string | null;
+  detail: unknown;
+};
+
+export type OperatorIncidents = {
+  timeline: IncidentTimelineEntry[];
+  window_days: number;
+};
+
+export type WorkspaceSlo = {
+  tenant_id: string;
+  requests: number;
+  errors: number;
+  small_requests: number;
+  excluded_requests: number;
+  small_p95_ttft_ms: number | null;
+  sample_ok: boolean;
+  met: boolean;
+  error_rate: number;
+  allowed_errors: number;
+  error_budget_remaining: number;
+  latency_met: boolean;
+};
+
+export type OperatorSlo = {
+  workspaces: WorkspaceSlo[];
+  slo: {
+    error_rate_percent: number;
+    p95_ttft_ms: number;
+    basis_max_tokens: number;
+    min_sample: number;
+  };
+  window_days: number;
+};
 
 type Options = { baseUrl?: string; fetchImpl?: FetchLike };
 
@@ -1223,6 +1321,56 @@ export class InferonApi {
 
   operatorEvolution(auth: Auth): Promise<OperatorEvolution> {
     return this.request('GET', '/v1/dashboard/api/operator/evolution', undefined, auth);
+  }
+
+  /** ITEM-156: alert webhook destinations for this workspace. */
+  webhooks(cookie?: string): Promise<WebhooksResponse> {
+    return this.request<WebhooksResponse>('GET', '/v1/dashboard/api/webhooks', undefined, { cookie });
+  }
+
+  createWebhook(url: string, families: string[], cookie?: string): Promise<CreatedWebhook> {
+    return this.request<CreatedWebhook>(
+      'POST',
+      '/v1/dashboard/api/webhooks',
+      { url, families },
+      { cookie },
+    );
+  }
+
+  removeWebhook(id: string, cookie?: string): Promise<{ id: string; removed: boolean }> {
+    return this.request('POST', `/v1/dashboard/api/webhooks/${id}/remove`, {}, { cookie });
+  }
+
+  testWebhook(id: string, cookie?: string): Promise<WebhookTestResult> {
+    return this.request<WebhookTestResult>('POST', `/v1/dashboard/api/webhooks/${id}/test`, {}, { cookie });
+  }
+
+  /** ITEM-157: every provider's breaker and the operator override. */
+  operatorBreakers(auth: Auth): Promise<OperatorBreakers> {
+    return this.request<OperatorBreakers>('GET', '/v1/dashboard/api/operator/breakers', undefined, auth);
+  }
+
+  operatorBreakerSet(
+    providerId: string,
+    action: BreakerAction,
+    auth: Auth,
+    reason?: string,
+  ): Promise<{ provider_id: string; state: BreakerState; frozen: boolean }> {
+    return this.request(
+      'POST',
+      `/v1/dashboard/api/operator/breakers/${providerId}`,
+      { action, ...(reason ? { reason } : {}) },
+      auth,
+    );
+  }
+
+  /** ITEM-158: the incident timeline and the per-workspace SLO view. */
+  operatorIncidents(days: number, auth: Auth): Promise<OperatorIncidents> {
+    return this.request('GET', `/v1/dashboard/api/operator/incidents${windowQuery(days)}`, undefined, auth);
+  }
+
+  operatorSlo(days: number, auth: Auth): Promise<OperatorSlo> {
+    return this.request('GET', `/v1/dashboard/api/operator/slo${windowQuery(days)}`, undefined, auth);
   }
 
   private async request<T>(

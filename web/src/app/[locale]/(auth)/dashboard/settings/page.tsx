@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation';
 import { Card } from '@/features/dashboard/Card';
 import { KeysPanel } from '@/features/dashboard/KeysPanel';
 import { MembersPanel } from '@/features/dashboard/MembersPanel';
+import { WebhooksPanel } from '@/features/dashboard/WebhooksPanel';
 import { Onboarding } from '@/features/onboarding/Onboarding';
 import { DEFAULT_MODEL } from '@/features/onboarding/snippets';
 import { PageHeader } from '@/features/shell/PageHeader';
@@ -51,11 +52,12 @@ export default async function SettingsPage(props: {
   const t = await getTranslations({ locale, namespace: 'SettingsPage' });
 
   const api = InferonApi.fromEnv();
-  const [summary, models, keysData, membersData] = await Promise.all([
+  const [summary, models, keysData, membersData, webhooksData] = await Promise.all([
     api.summary(30, 0, session.cookie),
     api.models(session.cookie),
     api.keys(session.cookie),
     api.members(session.cookie),
+    api.webhooks(session.cookie),
   ]);
 
   // The connect step uses a model this tenant actually serves, so the snippet
@@ -118,6 +120,10 @@ export default async function SettingsPage(props: {
 
           <Card title={t('keys_title')} icon="lock">
             <KeysPanel data={keysData} />
+          </Card>
+
+          <Card title={t('webhooks_title')} icon="warning">
+            <WebhooksPanel data={webhooksData} />
           </Card>
 
           <Card title={t('members_title')} icon="store">

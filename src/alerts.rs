@@ -19,6 +19,7 @@
 //! clear event is recorded when the condition drops. Money math is integer
 //! cents throughout (ITEM-016 convention).
 
+use crate::webhooks;
 use rust_decimal::Decimal;
 
 /// Per-tenant alert thresholds. `None` values mean the DB default applies
@@ -207,6 +208,26 @@ pub(crate) fn limit_class(kind: &str, id: uuid::Uuid) -> String {
     format!("{kind}:{id}")
 }
 
+/// The thresholds an alert class was judged against (ITEM-156): stored on the
+/// episode and sent on every webhook event, so the receiver sees the basis.
+pub fn threshold_for(class: &str, t: &AlertThresholds) -> serde_json::Value {
+    match class.split(':').next().unwrap_or("") {
+        SPEND_VELOCITY => serde_json::json!({
+            "multiplier": t.spend_multiplier.to_string(),
+            "spend_floor_cents": t.spend_floor_cents,
+        }),
+        WASTE_SPIKE => serde_json::json!({"waste_daily_threshold": t.waste_daily_threshold}),
+        ERROR_RATE | PROVIDER_ERROR => serde_json::json!({
+            "error_rate": t.error_rate.to_string(),
+            "min_requests": t.error_min_requests,
+        }),
+        LATENCY_REGRESSION | PROVIDER_LATENCY => serde_json::json!({
+            "latency_multiplier": t.latency_multiplier,
+        }),
+        _ => serde_json::json!({}),
+    }
+}
+
 /// Evaluation window sizes (SQL interval text, kept with the class constants
 /// so the DB layer and this module cannot drift).
 pub const SPEND_WINDOW_HOURS: i64 = 1;
@@ -341,8 +362,18 @@ pub async fn run_evaluation(
                 continue;
             }
         };
-        for (class, fired_at_ms) in deliveries {
-            deliver_webhook(client, webhook_url, tenant_id, &class, fired_at_ms).await;
+        for event in deliveries {
+            // The env-global webhook is the pre-ITEM-156 path: fire-only and
+            // unsigned. Workspace webhooks get every lifecycle change.
+            if matches!(
+                event.kind,
+                webhooks::EventKind::Fired | webhooks::EventKind::Refired
+            ) {
+                deliver_webhook(client, webhook_url, tenant_id, &event.class, event.at_ms).await;
+            }
+            if let Err(e) = webhooks::enqueue(pool, tenant_id, &event).await {
+                tracing::error!("alerts: webhook enqueue failed for {tenant_id}: {e}");
+            }
         }
     }
 }
@@ -444,9 +475,9 @@ async fn apply_lifecycle(
     anomalous: bool,
     detail: &serde_json::Value,
     thresholds: &AlertThresholds,
-) -> Result<Option<(String, i64)>, Box<dyn std::error::Error + Send + Sync>> {
+) -> Result<Option<webhooks::AlertEvent>, Box<dyn std::error::Error + Send + Sync>> {
     let open = find_open(pool, tenant_id, class).await?;
-    match decide_fire(
+    let kind = match decide_fire(
         open.is_some(),
         open.as_ref().map(|r| r.last_fired_at_ms),
         now_ms,
@@ -455,17 +486,35 @@ async fn apply_lifecycle(
     ) {
         FireAction::Start => {
             insert_episode(pool, tenant_id, class, now_ms, detail, thresholds).await?;
-            Ok(Some((class.to_string(), now_ms)))
+            webhooks::EventKind::Fired
         }
         FireAction::ReFire => {
             touch_episode(pool, tenant_id, class, now_ms).await?;
-            Ok(Some((class.to_string(), now_ms)))
+            webhooks::EventKind::Refired
         }
         FireAction::Clear => {
             clear_episode(pool, tenant_id, class, now_ms).await?;
-            Ok(None)
+            webhooks::EventKind::Cleared
         }
-        FireAction::KeepSilent | FireAction::Idle => Ok(None),
+        FireAction::KeepSilent | FireAction::Idle => return Ok(None),
+    };
+    Ok(Some(event(class, kind, now_ms, detail, thresholds)))
+}
+
+/// One lifecycle change shaped for webhook delivery (ITEM-156).
+fn event(
+    class: &str,
+    kind: webhooks::EventKind,
+    now_ms: i64,
+    detail: &serde_json::Value,
+    thresholds: &AlertThresholds,
+) -> webhooks::AlertEvent {
+    webhooks::AlertEvent {
+        class: class.to_string(),
+        kind,
+        detail: detail.clone(),
+        threshold: threshold_for(class, thresholds),
+        at_ms: now_ms,
     }
 }
 
@@ -476,7 +525,7 @@ pub async fn evaluate_tenant(
     pool: &sqlx::PgPool,
     tenant_id: uuid::Uuid,
     now_ms: i64,
-) -> Result<Vec<(String, i64)>, Box<dyn std::error::Error + Send + Sync>> {
+) -> Result<Vec<webhooks::AlertEvent>, Box<dyn std::error::Error + Send + Sync>> {
     let thresholds = thresholds_for(pool, tenant_id).await?;
     let signals = aggregate_signals(pool, tenant_id).await?;
     let spend = SpendSignal {
@@ -495,7 +544,7 @@ pub async fn evaluate_tenant(
         baseline_p95_ms: signals.baseline_p95_ms,
     };
 
-    let mut deliveries = Vec::new();
+    let mut events = Vec::new();
     for (class, anomalous, detail) in [
         (
             SPEND_VELOCITY,
@@ -527,15 +576,15 @@ pub async fn evaluate_tenant(
             }),
         ),
     ] {
-        if let Some(delivery) =
+        if let Some(event) =
             apply_lifecycle(pool, tenant_id, class, now_ms, anomalous, &detail, &thresholds).await?
         {
-            deliveries.push(delivery);
+            events.push(event);
         }
     }
-    evaluate_limits(pool, tenant_id, now_ms, &thresholds, &mut deliveries).await?;
-    evaluate_provider_health(pool, tenant_id, now_ms, &thresholds, &mut deliveries).await?;
-    Ok(deliveries)
+    evaluate_limits(pool, tenant_id, now_ms, &thresholds, &mut events).await?;
+    evaluate_provider_health(pool, tenant_id, now_ms, &thresholds, &mut events).await?;
+    Ok(events)
 }
 
 /// ITEM-047: entities over their monthly cap (month-to-date spend >= limit).
@@ -674,14 +723,14 @@ async fn evaluate_provider_health(
     tenant_id: uuid::Uuid,
     now_ms: i64,
     thresholds: &AlertThresholds,
-    deliveries: &mut Vec<(String, i64)>,
+    events: &mut Vec<webhooks::AlertEvent>,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let breaches = provider_health_alerts(pool, tenant_id, thresholds).await?;
     let active: std::collections::HashSet<String> =
         breaches.iter().map(|b| b.class.clone()).collect();
 
     for breach in &breaches {
-        if let Some(delivery) = apply_lifecycle(
+        if let Some(event) = apply_lifecycle(
             pool,
             tenant_id,
             &breach.class,
@@ -692,21 +741,28 @@ async fn evaluate_provider_health(
         )
         .await?
         {
-            deliveries.push(delivery);
+            events.push(event);
         }
     }
 
-    let open: Vec<(String,)> = sqlx::query_as(
-        "SELECT class FROM alerts
+    let open: Vec<(String, serde_json::Value)> = sqlx::query_as(
+        "SELECT class, detail FROM alerts
          WHERE tenant_id = $1 AND status = 'firing'
            AND (class LIKE 'provider_error:%' OR class LIKE 'provider_latency:%')",
     )
     .bind(tenant_id)
     .fetch_all(pool)
     .await?;
-    for (class,) in open {
+    for (class, detail) in open {
         if !active.contains(&class) {
             clear_episode(pool, tenant_id, &class, now_ms).await?;
+            events.push(event(
+                &class,
+                webhooks::EventKind::Cleared,
+                now_ms,
+                &detail,
+                thresholds,
+            ));
         }
     }
     Ok(())
@@ -719,14 +775,14 @@ async fn evaluate_limits(
     tenant_id: uuid::Uuid,
     now_ms: i64,
     thresholds: &AlertThresholds,
-    deliveries: &mut Vec<(String, i64)>,
+    events: &mut Vec<webhooks::AlertEvent>,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let breaches = limit_breaches(pool, tenant_id).await?;
     let active: std::collections::HashSet<String> =
         breaches.iter().map(|b| b.class.clone()).collect();
 
     for breach in &breaches {
-        if let Some(delivery) = apply_lifecycle(
+        if let Some(event) = apply_lifecycle(
             pool,
             tenant_id,
             &breach.class,
@@ -737,22 +793,29 @@ async fn evaluate_limits(
         )
         .await?
         {
-            deliveries.push(delivery);
+            events.push(event);
         }
     }
 
     // Clear any open limit episode whose entity is back under its cap.
-    let open: Vec<(String,)> = sqlx::query_as(
-        "SELECT class FROM alerts
+    let open: Vec<(String, serde_json::Value)> = sqlx::query_as(
+        "SELECT class, detail FROM alerts
          WHERE tenant_id = $1 AND status = 'firing'
            AND (class LIKE 'key_spend_limit:%' OR class LIKE 'provider_spend_limit:%')",
     )
     .bind(tenant_id)
     .fetch_all(pool)
     .await?;
-    for (class,) in open {
+    for (class, detail) in open {
         if !active.contains(&class) {
             clear_episode(pool, tenant_id, &class, now_ms).await?;
+            events.push(event(
+                &class,
+                webhooks::EventKind::Cleared,
+                now_ms,
+                &detail,
+                thresholds,
+            ));
         }
     }
     Ok(())
@@ -801,11 +864,7 @@ async fn insert_episode(
     .bind(tenant_id)
     .bind(class)
     .bind(detail)
-    .bind(serde_json::json!({
-        "multiplier": thresholds.spend_multiplier.to_string(),
-        "spend_floor_cents": thresholds.spend_floor_cents,
-        "waste_daily_threshold": thresholds.waste_daily_threshold,
-    }))
+    .bind(threshold_for(class, thresholds))
     .bind(now_ms)
     .execute(pool)
     .await?;

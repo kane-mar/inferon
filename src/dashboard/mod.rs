@@ -16,8 +16,10 @@
 //! prelude below lives here rather than in each file.
 
 mod audit_admin;
+mod breakers;
 mod datasets;
 pub mod evals;
+mod incidents;
 mod keys;
 mod members;
 mod operator;
@@ -30,9 +32,12 @@ mod respond;
 mod routing;
 mod scope;
 mod sessions;
+mod webhooks;
 
 pub use audit_admin::*;
+pub use breakers::*;
 pub use datasets::*;
+pub use incidents::*;
 pub use keys::*;
 pub use members::*;
 pub use operator::*;
@@ -42,6 +47,7 @@ pub use providers::*;
 pub use queries::*;
 pub use routing::*;
 pub use sessions::*;
+pub use webhooks::*;
 
 pub(crate) use respond::*;
 pub(crate) use scope::*;

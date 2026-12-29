@@ -21,6 +21,10 @@ const TELEMETRY_BATCH_SIZE: usize = 100;
 /// Alert evaluation cadence (ITEM-020): an in-process interval task, no new
 /// daemon/service — the proxy binary stays the only deployment unit.
 const ALERT_EVAL_INTERVAL_SECS: u64 = 60;
+/// ITEM-156: how often due webhook deliveries are attempted.
+const ALERT_DELIVERY_INTERVAL_SECS: u64 = 15;
+/// ITEM-157: how often provider breaker states are re-evaluated and probed.
+const BREAKER_INTERVAL_SECS: u64 = 60;
 /// Adaptive policy cadence (ITEM-064): one bounded analysis pass. The first
 /// tick fires immediately, so a fresh deploy bootstraps a policy.
 const ADAPT_INTERVAL_SECS: u64 = 900;
@@ -76,6 +80,8 @@ fn spawn_workers(
     pool: &sqlx::PgPool,
     http_client: &Client,
     provider_store: &Arc<inferon::providers::PostgresProviderStore>,
+    secrets: Option<Arc<inferon::secret::Secrets>>,
+    breakers: Arc<inferon::breaker::Breakers>,
 ) {
     // Cost anomaly alerts (ITEM-020): one periodic evaluation pass; webhook
     // delivery is best-effort from a compose env var (no new infra, AC4).
@@ -98,6 +104,42 @@ fn spawn_workers(
             let webhook = webhook_url.clone();
             async move {
                 inferon::alerts::run_evaluation(&pool, webhook.as_deref(), &client).await;
+            }
+        },
+    );
+
+    // ITEM-156: due alert webhook deliveries, off the request path.
+    let delivery_pool = pool.clone();
+    let delivery_client = Client::new();
+    spawn_periodic(
+        "alert-deliveries",
+        std::time::Duration::from_secs(ALERT_DELIVERY_INTERVAL_SECS),
+        move || {
+            let pool = delivery_pool.clone();
+            let client = delivery_client.clone();
+            let secrets = secrets.clone();
+            async move {
+                inferon::webhooks::deliver_pending(&pool, &client, secrets.as_deref()).await;
+            }
+        },
+    );
+
+    // ITEM-157: provider circuit breaker — fold the existing error/latency
+    // signals into the state machine and probe half-open providers.
+    let breaker_pool = pool.clone();
+    let breaker_store = provider_store.clone();
+    let breaker_client = http_client.clone();
+    let breaker_registry = breakers;
+    spawn_periodic(
+        "provider-breaker",
+        std::time::Duration::from_secs(BREAKER_INTERVAL_SECS),
+        move || {
+            let pool = breaker_pool.clone();
+            let store = breaker_store.clone();
+            let client = breaker_client.clone();
+            let registry = breaker_registry.clone();
+            async move {
+                inferon::breaker::run_pass(&pool, &*store, &client, &registry).await;
             }
         },
     );
@@ -250,9 +292,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let provider_store = Arc::new(inferon::providers::PostgresProviderStore::new(
         pool.clone(),
-        secrets,
+        secrets.clone(),
     ));
-    spawn_workers(&pool, &http_client, &provider_store);
+    let breakers = Arc::new(inferon::breaker::Breakers::new());
+    inferon::breaker::hydrate(&pool, &breakers).await;
+    spawn_workers(&pool, &http_client, &provider_store, secrets, breakers.clone());
 
     // Human accounts (ITEM-035): `None` when GitHub OAuth is unconfigured —
     // /auth/login answers 503 then (fail closed on the login screen).
@@ -294,6 +338,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )),
         policy_store: Arc::new(inferon::policy::PostgresPolicyStore::new(pool.clone())),
         config_audit: Arc::new(inferon::config_audit::PostgresConfigAuditStore::new(pool.clone())),
+        breakers,
         telemetry_tx,
         operator_key: std::env::var("OPERATOR_API_KEY").ok().filter(|k| !k.is_empty()),
         accounts,

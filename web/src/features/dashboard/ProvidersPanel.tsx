@@ -616,6 +616,13 @@ export const ProvidersPanel = (props: {
                             state={healthOf(result, provider.last_check_ok)}
                             title={provider.last_check_at ?? undefined}
                           />
+                          {provider.breaker && provider.breaker.state !== 'healthy' && (
+                            <Chip className="bg-warning/15 text-warning">
+                              {provider.breaker.state === 'tripped'
+                                ? t('breaker_tripped')
+                                : t('breaker_half_open')}
+                            </Chip>
+                          )}
                         </div>
                         <div className="
                           mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs

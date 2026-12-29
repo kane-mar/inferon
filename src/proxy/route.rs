@@ -96,28 +96,28 @@ pub(crate) async fn resolve_route(
     let resolved = state.provider_store.resolve_for(tenant.id, model).await;
     match resolved {
         Ok(Some(provider)) => {
-            // ITEM-094: a provider that speaks the other surface is reachable
-            // through the translation seam when the tenant allows it; without
-            // it the typed error of ITEM-050 AC5 stands.
-            let native = if providers::is_anthropic(&provider.kind) {
-                Surface::Anthropic
-            } else {
-                Surface::OpenAi
-            };
-            let translate = (native != surface).then_some(native);
-            if translate.is_some() && !state.hotpath.translation_enabled(state, tenant.id).await {
-                return Err(surface_mismatch(surface));
+            // ITEM-157: a tripped provider takes no traffic. Another provider
+            // that serves the same model may still be healthy; when none is,
+            // the typed refusal lets the chain move to the next step.
+            if !state.breakers.allows(provider.id) {
+                if let Some(model) = model {
+                    if let Ok(candidates) = state
+                        .provider_store
+                        .resolved_for_model(tenant.id, model)
+                        .await
+                    {
+                        if let Some(other) = candidates.into_iter().find(|candidate| {
+                            candidate.id != provider.id
+                                && candidate.last_check_ok != Some(false)
+                                && state.breakers.allows(candidate.id)
+                        }) {
+                            return route_for_provider(state, tenant.id, other, surface).await;
+                        }
+                    }
+                }
+                return Err(providers_tripped());
             }
-            Ok(Route {
-                url: native.endpoint(&provider.base_url),
-                is_local: providers::is_local(&provider.kind),
-                key: provider.api_key,
-                metadata: provider.metadata,
-                provider_id: Some(provider.id),
-                kind: provider.kind,
-                translate,
-                selection: Some("only"),
-            })
+            route_for_provider(state, tenant.id, provider, surface).await
         }
         Ok(None) => {
             if surface == Surface::Anthropic {
@@ -152,6 +152,45 @@ pub(crate) async fn resolve_route(
     }
 }
 
+/// Build the route for one provider, applying the surface-translation seam
+/// (ITEM-094): a provider that speaks the other surface is reachable when the
+/// workspace allows it; without it the typed error of ITEM-050 AC5 stands.
+async fn route_for_provider(
+    state: &Arc<AppState>,
+    tenant_id: Uuid,
+    provider: providers::ResolvedProvider,
+    surface: Surface,
+) -> Result<Route, Response> {
+    let native = if providers::is_anthropic(&provider.kind) {
+        Surface::Anthropic
+    } else {
+        Surface::OpenAi
+    };
+    let translate = (native != surface).then_some(native);
+    if translate.is_some() && !state.hotpath.translation_enabled(state, tenant_id).await {
+        return Err(surface_mismatch(surface));
+    }
+    Ok(Route {
+        url: native.endpoint(&provider.base_url),
+        is_local: providers::is_local(&provider.kind),
+        key: provider.api_key,
+        metadata: provider.metadata,
+        provider_id: Some(provider.id),
+        kind: provider.kind,
+        translate,
+        selection: Some("only"),
+    })
+}
+
+/// ITEM-157: every provider that would serve the model is tripped.
+fn providers_tripped() -> Response {
+    json_error(
+        StatusCode::BAD_REQUEST,
+        "no_provider",
+        "every provider for this model is tripped by the circuit breaker; see Dashboard \u{2192} Providers",
+    )
+}
+
 /// ITEM-100: distribute across the providers that serve `model`.
 ///
 /// Returns `None` when there is nothing to balance (one provider, or none), so
@@ -175,7 +214,9 @@ pub(super) async fn balance_across_providers(
         .ok()?;
     let eligible: Vec<_> = resolved
         .into_iter()
-        .filter(|provider| provider.last_check_ok != Some(false))
+        .filter(|provider| {
+            provider.last_check_ok != Some(false) && state.breakers.allows(provider.id)
+        })
         .collect();
     if eligible.len() < 2 {
         return None;
@@ -345,6 +386,32 @@ pub(super) struct ModelPlan {
     pub(super) prune: Option<crate::prune::PrunePolicy>,
 }
 
+/// ITEM-157: try the tenant's fallback steps in order for a route that can be
+/// served (not disabled, not tripped). Returns the decision and the model.
+pub(super) async fn first_servable_fallback(
+    state: &Arc<AppState>,
+    tenant: &Tenant,
+    requested: &str,
+    fallbacks: &[routing::FallbackStep],
+    weights: Option<&std::collections::BTreeMap<String, f64>>,
+) -> Option<(crate::hotpath::Decision, String)> {
+    for step in fallbacks {
+        if step.model == requested {
+            continue;
+        }
+        if let Ok(decision) = state
+            .hotpath
+            .route(state, tenant, &step.model, Surface::OpenAi, weights)
+            .await
+        {
+            if !decision.disabled && decision.serves {
+                return Some((decision, step.model.clone()));
+            }
+        }
+    }
+    None
+}
+
 /// Turn the request into a model plan: read the adaptive policy, resolve the
 /// route, apply the budget breaker and the heuristic router, prefer a warm
 /// cache, then append the tenant's fallback chain — dropping models the tenant
@@ -364,18 +431,41 @@ pub(super) async fn plan_models(
     stages.mark("policy");
     meta.policy_version = policy.as_ref().map(|policy| policy.version);
     let policy_weights = policy.as_ref().map(|policy| &policy.provider_weights);
+    let fallbacks = state.hotpath.fallbacks(state, tenant_id).await;
+    // ITEM-157: when the requested model cannot be routed and a fallback step
+    // took its place, the chain's primary is that step's model, not the request's.
+    let mut fallback_model: Option<String> = None;
     let decision = match state
         .hotpath
         .route(state, tenant, &meta.model, Surface::OpenAi, policy_weights)
         .await
     {
         Ok(decision) => decision,
-        // ITEM-123: a refusal is evidence. `no_provider` is the most common first
-        // failure, so it is traced and carries the id of the row it wrote.
-        Err(resp) => {
-            trace_error(state, meta, tenant_id, started, 400, ErrorClass::Inferon4xx);
-            return Err(super::response::with_trace_id(resp, meta.id));
-        }
+        // ITEM-157: when the requested model cannot be routed (typically every
+        // provider for it is tripped), the tenant's fallback steps are the next
+        // chain — the first servable one becomes the chain's primary.
+        Err(resp) => match first_servable_fallback(state, tenant, &meta.model, &fallbacks, policy_weights).await {
+            Some((decision, model)) => {
+                let reason = if state.breakers.is_tripped_for_tenant(tenant_id) {
+                    "provider_tripped"
+                } else {
+                    "primary_unavailable"
+                };
+                meta.router_event = Some(json!({
+                    "from_model": meta.model,
+                    "to_model": model,
+                    "reason": reason,
+                }));
+                fallback_model = Some(model);
+                decision
+            }
+            // ITEM-123: a refusal is evidence. `no_provider` is the most common
+            // first failure, so it is traced and carries the id of the row it wrote.
+            None => {
+                trace_error(state, meta, tenant_id, started, 400, ErrorClass::Inferon4xx);
+                return Err(super::response::with_trace_id(resp, meta.id));
+            }
+        },
     };
     let route = decision.route;
     meta.provider_id = route.provider_id;
@@ -427,9 +517,14 @@ pub(super) async fn plan_models(
     }
     stages.mark("budget");
     let primary = override_primary(state, route.provider_id, meta, chosen).await;
+    // The fallback step that replaced an unroutable primary is the chain's
+    // primary, unless the budget breaker explicitly chose another model.
+    let primary = match fallback_model {
+        Some(model) if primary == meta.model => model,
+        _ => primary,
+    };
     // ITEM-063: prefer a warm provider cache over a marginally cheaper miss.
     let primary = prefer_warm(state, tenant_id, meta, primary).await;
-    let fallbacks = state.hotpath.fallbacks(state, tenant_id).await;
     let chain = build_model_chain(
         state,
         tenant,

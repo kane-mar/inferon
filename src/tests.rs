@@ -585,6 +585,7 @@ event: message_stop\ndata: {{\"type\":\"message_stop\"}}\n\n"
             affinity_store: std::sync::Arc::new(crate::affinity::InMemoryAffinityStore::default()),
             policy_store: std::sync::Arc::new(crate::policy::InMemoryPolicyStore::default()),
             config_audit: std::sync::Arc::new(crate::config_audit::InMemoryConfigAuditStore::default()),
+            breakers: std::sync::Arc::new(crate::breaker::Breakers::new()),
             telemetry_tx: mpsc::channel::<TraceMessage>(64).0,
             operator_key: None,
             accounts: None,
@@ -5024,4 +5025,140 @@ async fn a_tenant_pair_stops_applying_when_its_cheap_model_disappears() {
         tokio::time::sleep(std::time::Duration::from_millis(120)).await;
         let aged = state.hotpath.stats().oldest_age_ms.expect("an age");
         assert!(aged >= 100, "the snapshot aged: {aged} ms");
+    }
+
+    #[tokio::test]
+    async fn a_tripped_provider_is_skipped_and_all_tripped_refuses_typed() {
+        // ITEM-157: while one provider is tripped the model routes to the other
+        // that serves it; when every provider is tripped the typed no_provider
+        // refusal applies. A cached route is not served after a trip.
+        use crate::breaker::State as BreakerState;
+        use crate::providers::{InMemoryProviderStore, NewProvider, ProviderStore};
+        let tenant = seeded_tenant();
+        let store = std::sync::Arc::new(InMemoryProviderStore::default());
+        let new = |name: &str, base: &str| NewProvider {
+            kind: "openai".to_string(),
+            name: name.to_string(),
+            base_url: base.to_string(),
+            key: format!("sk-{name}"),
+            metadata: Default::default(),
+            spend_limit_cents: 0,
+        };
+        let a = store.insert(tenant.id, &new("a", "https://a.test/v1")).await.unwrap();
+        let b = store.insert(tenant.id, &new("b", "https://b.test/v1")).await.unwrap();
+        store.record_models(a, &["shared-model".to_string()]).await.unwrap();
+        store.record_models(b, &["shared-model".to_string()]).await.unwrap();
+        let state = route_state(store.clone());
+        // warm the hot-path route cache while both are healthy
+        let _ = state
+            .hotpath
+            .route(&state, &tenant, "shared-model", Surface::OpenAi, None)
+            .await
+            .unwrap();
+
+        state.breakers.set(a, tenant.id, BreakerState::Tripped);
+        for _ in 0..5 {
+            let decision = state
+                .hotpath
+                .route(&state, &tenant, "shared-model", Surface::OpenAi, None)
+                .await
+                .unwrap();
+            assert_eq!(decision.route.provider_id, Some(b), "tripped provider is skipped");
+        }
+
+        state.breakers.set(b, tenant.id, BreakerState::Tripped);
+        let refused = state
+            .hotpath
+            .route(&state, &tenant, "shared-model", Surface::OpenAi, None)
+            .await;
+        let err = match refused {
+            Err(resp) => resp,
+            Ok(_) => panic!("every provider tripped must refuse"),
+        };
+        assert_eq!(err.status(), StatusCode::BAD_REQUEST);
+        let body = axum::body::to_bytes(err.into_body(), 1024 * 64).await.unwrap();
+        assert!(String::from_utf8_lossy(&body).contains("no_provider"));
+    }
+
+    #[tokio::test]
+    async fn a_tripped_primary_provider_falls_to_the_fallback_step() {
+        // ITEM-157: every provider for the requested model is tripped, so the
+        // request is not refused: the first servable fallback step takes over
+        // and the routing event says why.
+        use crate::breaker::State as BreakerState;
+        let primary_seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let fallback_seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let primary_url = fixed_upstream(primary_seen.clone(), 200, SSE_BODY.to_string(), "text/event-stream").await;
+        let fallback_url = fixed_upstream(fallback_seen.clone(), 200, SSE_BODY.to_string(), "text/event-stream").await;
+        let tenant = seeded_tenant();
+        let providers = std::sync::Arc::new(crate::providers::InMemoryProviderStore::default());
+        let new = |kind: &str, name: &str, base: String, key: &str| crate::providers::NewProvider {
+            kind: kind.to_string(),
+            name: name.to_string(),
+            base_url: base,
+            key: key.to_string(),
+            metadata: Default::default(),
+            spend_limit_cents: 0,
+        };
+        let primary_id = crate::providers::ProviderStore::insert(
+            &*providers,
+            tenant.id,
+            &new("openai", "cloud", primary_url.trim_end_matches("/chat/completions").to_string(), "sk-cloud"),
+        )
+        .await
+        .unwrap();
+        crate::providers::ProviderStore::record_models(&*providers, primary_id, &["primary-model".to_string()])
+            .await
+            .unwrap();
+        let fallback_id = crate::providers::ProviderStore::insert(
+            &*providers,
+            tenant.id,
+            &new("local", "studio", fallback_url.trim_end_matches("/chat/completions").to_string(), ""),
+        )
+        .await
+        .unwrap();
+        crate::providers::ProviderStore::record_models(&*providers, fallback_id, &["fallback-model".to_string()])
+            .await
+            .unwrap();
+
+        let (tx, mut rx) = mpsc::channel(8);
+        let state = std::sync::Arc::new(AppState {
+            provider_store: providers,
+            routing_store: std::sync::Arc::new(crate::routing::InMemoryRoutingStore::with_fallbacks(
+                tenant.id,
+                &["fallback-model"],
+            )),
+            telemetry_tx: tx,
+            ..base_state(&primary_url)
+        });
+        state.breakers.set(primary_id, tenant.id, BreakerState::Tripped);
+
+        let response = build_router(state)
+            .oneshot(chat_request_builder(
+                r#"{"model":"primary-model","stream":true,"messages":[{"role":"user","content":"hi"}]}"#,
+                Some(CLIENT_KEY),
+            ))
+            .await
+            .unwrap();
+        assert_eq!(response.status(), axum::http::StatusCode::OK);
+        let body = axum::body::to_bytes(response.into_body(), 1024 * 1024).await.unwrap();
+        assert_eq!(body.as_ref(), SSE_BODY.as_bytes(), "the fallback step served it");
+        assert!(primary_seen.lock().unwrap().is_empty(), "the tripped provider saw no traffic");
+
+        let asked: Vec<String> = fallback_seen
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|b| serde_json::from_slice::<Value>(b).unwrap()["model"].as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(asked, vec!["fallback-model"], "the fallback model was dispatched");
+
+        let msg = tokio::time::timeout(std::time::Duration::from_secs(3), rx.recv())
+            .await
+            .expect("trace should be emitted")
+            .expect("channel open");
+        assert_eq!(msg.provider_id, Some(fallback_id));
+        let event = msg.router_event.expect("a routing event names the skip");
+        assert_eq!(event["reason"], "provider_tripped");
+        assert_eq!(event["to_model"], "fallback-model");
     }

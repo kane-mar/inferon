@@ -747,14 +747,19 @@ impl HotPath {
             });
         }
         let entry = self.entry(tenant.id);
-        if let Some(hit) = entry
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .routes
-            .get(&key)
-        {
+        let cached = {
+            let e = entry.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            e.routes.get(&key).cloned().filter(|hit| {
+                // ITEM-157: a route cached before its provider tripped is not
+                // served; fall through and resolve again (skipping tripped).
+                hit.route
+                    .provider_id
+                    .is_none_or(|id| state.breakers.allows(id))
+            })
+        };
+        if let Some(hit) = cached {
             self.counters.route_hits.fetch_add(1, Ordering::Relaxed);
-            return Ok(hit.clone());
+            return Ok(hit);
         }
         self.counters.route_misses.fetch_add(1, Ordering::Relaxed);
         let route = resolve_route(state, tenant, Some(model), surface, weights).await?;

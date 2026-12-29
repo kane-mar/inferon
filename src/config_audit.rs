@@ -17,7 +17,9 @@ pub use crate::StoreResult;
 /// Who made the change. `login` is a snapshot, so a deleted user still reads.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Actor {
-    pub id: Uuid,
+    /// The user, when a person made the change; `None` for the system (an
+    /// automatic breaker trip) or the shared operator key.
+    pub id: Option<Uuid>,
     pub login: String,
 }
 

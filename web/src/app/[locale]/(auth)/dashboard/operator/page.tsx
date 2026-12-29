@@ -5,6 +5,7 @@ import type { OperatorGuard } from '@/libs/InferonApi';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { Adaptation } from '@/features/dashboard/Adaptation';
+import { BreakersPanel } from '@/features/dashboard/BreakersPanel';
 import { Card } from '@/features/dashboard/Card';
 import { Empty } from '@/features/dashboard/Empty';
 import { KpiCard } from '@/features/dashboard/KpiCard';
@@ -15,6 +16,7 @@ import { dateTime } from '@/libs/datetime';
 import { InferonApi } from '@/libs/InferonApi';
 import { guardOutcomeKeys } from '@/libs/labels';
 import { currentSession } from '@/libs/session';
+import { summarizeTimelineEntry } from '@/libs/timeline';
 
 /**
  * Guard outcomes from the aggregate: flushed = guarded minus the two fallback
@@ -31,6 +33,16 @@ const guardOutcomes = (guard: OperatorGuard) => [
   { outcome: 'fallback', requests: guard.fallback_requests },
   { outcome: 'fallback_failed', requests: guard.fallback_failed },
 ];
+
+const kindKeys = new Set([
+  'alert_fired',
+  'alert_cleared',
+  'breaker_tripped',
+  'breaker_cleared',
+  'breaker_half_open',
+  'config_change',
+  'routing_event',
+]);
 
 type OperatorPageProps = {
   params: Promise<{ locale: string }>;
@@ -58,14 +70,27 @@ export default async function OperatorPage(props: OperatorPageProps) {
   const outcomes = await getTranslations({ locale, namespace: 'Outcome' });
   const api = InferonApi.fromEnv();
   const auth = { cookie: session.cookie };
-  const [summary, tenants, guard, alerts, activation, evolution] = await Promise.all([
+  const [summary, tenants, guard, alerts, activation, evolution, breakers, incidents, slo] = await Promise.all([
     api.operatorSummary(days, auth),
     api.operatorTenants(days, auth),
     api.operatorGuard(days, auth),
     api.operatorAlerts(days, auth),
     api.operatorActivation(days, auth),
     api.operatorEvolution(auth),
+    api.operatorBreakers(auth),
+    api.operatorIncidents(days, auth),
+    api.operatorSlo(days, auth),
   ]);
+  const kindLabel = (kind: string) => {
+    const key = `kind_${kind}` as Parameters<typeof t>[0];
+    return kindKeys.has(kind) ? t(key) : kind;
+  };
+  const sloVerdict = (row: (typeof slo.workspaces)[number]) => {
+    if (!row.sample_ok) {
+      return t('slo_insufficient');
+    }
+    return row.met ? t('slo_met') : t('slo_breached');
+  };
 
   return (
     <>
@@ -328,6 +353,106 @@ export default async function OperatorPage(props: OperatorPageProps) {
               )}
         </Card>
       </div>
+      <div className="
+        mt-4 grid grid-cols-1 gap-4
+        lg:grid-cols-2
+      "
+      >
+        <Card title={t('breakers')} icon="warning">
+          <BreakersPanel breakers={breakers.breakers} auth={auth} />
+        </Card>
+
+        <Card title={t('slo')} icon="quality">
+          {slo.workspaces.length === 0
+            ? (
+                <Empty label={t('no_data')} />
+              )
+            : (
+                <div className="overflow-x-auto">
+                  <p className="mb-2 text-xs text-muted-foreground">{t('slo_basis')}</p>
+                  <table className="w-full text-left text-sm">
+                    <thead className="sticky top-0 z-10 bg-card">
+                      <tr className="border-b text-muted-foreground">
+                        <th className="py-2 font-medium">{t('tenant')}</th>
+                        <th className="py-2 font-medium">{t('requests')}</th>
+                        <th className="py-2 font-medium">{t('error_rate')}</th>
+                        <th className="py-2 font-medium">{t('error_budget')}</th>
+                        <th className="py-2 font-medium">{t('slo_p95')}</th>
+                        <th className="py-2 font-medium">{t('state')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {slo.workspaces.map(row => (
+                        <tr
+                          key={row.tenant_id}
+                          className="
+                            border-b
+                            last:border-0
+                          "
+                        >
+                          <td className="py-2 font-mono text-xs">{row.tenant_id.slice(0, 8)}</td>
+                          <td className="py-2 tabular-nums">{row.requests}</td>
+                          <td className="py-2 tabular-nums">
+                            {(row.error_rate * 100).toFixed(2)}
+                            %
+                          </td>
+                          <td className="py-2 tabular-nums">{row.error_budget_remaining}</td>
+                          <td className="py-2 tabular-nums">
+                            {row.small_p95_ttft_ms == null
+                              ? '—'
+                              : `${Math.round(row.small_p95_ttft_ms)} ms`}
+                          </td>
+                          <td className="py-2">{sloVerdict(row)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+        </Card>
+      </div>
+
+      <div className="mt-6">
+        <Card title={t('incidents')} icon="activity">
+          {incidents.timeline.length === 0
+            ? (
+                <Empty label={t('no_data')} />
+              )
+            : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="sticky top-0 z-10 bg-card">
+                      <tr className="border-b text-muted-foreground">
+                        <th className="py-2 font-medium">{t('at')}</th>
+                        <th className="py-2 font-medium">{t('kind')}</th>
+                        <th className="py-2 font-medium">{t('tenant')}</th>
+                        <th className="py-2 font-medium">{t('detail')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {incidents.timeline.map(entry => (
+                        <tr
+                          key={`${entry.at}-${entry.kind}-${entry.tenant_id}-${entry.model ?? ''}-${entry.setting ?? ''}-${JSON.stringify(entry.detail)}`}
+                          className="
+                            border-b
+                            last:border-0
+                          "
+                        >
+                          <td className="py-2 whitespace-nowrap">
+                            <span title={entry.at}>{dateTime(entry.at)}</span>
+                          </td>
+                          <td className="py-2">{kindLabel(entry.kind)}</td>
+                          <td className="py-2 font-mono text-xs">{entry.tenant_id.slice(0, 8)}</td>
+                          <td className="py-2 font-mono text-xs">{summarizeTimelineEntry(entry)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+        </Card>
+      </div>
+
     </>
   );
 }

@@ -104,7 +104,7 @@ async fn records_events_newest_first_and_per_tenant() {
     let tenant = Uuid::new_v4();
     let other = Uuid::new_v4();
     let actor = Actor {
-        id: Uuid::new_v4(),
+        id: Some(Uuid::new_v4()),
         login: "kane".to_string(),
     };
     let store = InMemoryConfigAuditStore::default();
@@ -141,7 +141,7 @@ async fn records_events_newest_first_and_per_tenant() {
 async fn recent_is_bounded() {
     let tenant = Uuid::new_v4();
     let actor = Actor {
-        id: Uuid::new_v4(),
+        id: Some(Uuid::new_v4()),
         login: "kane".to_string(),
     };
     let store = InMemoryConfigAuditStore::default();
