@@ -1,5 +1,15 @@
 # Refinement Log
 
+## 2026-12-29 — dashboard reads as a page of numbers: ITEM-161 captured
+
+PO feedback after reviewing the live dashboard: it leads with six KPI cards, an
+attribution grid and a five-tab chart, and only the Attention strip is decision
+information. The principle and the per-user report map are in
+`wiki/llm-inference/inferon-decision-first-dashboard.md`; the redesign is
+**ITEM-161** (verdict strip, ranked "Do this next" actions with a dollar figure
+and a button, top cost drivers + spent-vs-saved chart, "what changed" feed),
+ranked first in the pullable list.
+
 ## 2026-12-29 — performance-priced cost optimization: 159, 160 captured
 
 A consulting-role description (AI cost & architecture optimization, paid as 20–30%

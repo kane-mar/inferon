@@ -80,3 +80,9 @@
 - Source: Gemini conversation quoted by Kane Mar (AI Cost & Architecture Optimization, performance pricing)
 - Created: inferon-savings-based-pricing.md
 - Captured gaps: ITEM-159 (period savings statement + frozen baseline), ITEM-160 (agent-loop / repeated-call waste detector)
+
+## [2026-12-29] ingest | PO feedback: the dashboard is a page of numbers
+- Disposition: New
+- Source: PO feedback after reviewing the live dashboard and reports
+- Created: inferon-decision-first-dashboard.md (decision-first principle, per-user report map, one-page Overview structure)
+- Captured gap: ITEM-161 (Overview as the one-page decision summary)
