@@ -51,3 +51,14 @@ PDF export, changes to the operator console.
 - **Backend**: `GET /v1/dashboard/api/changes?days=` (session-scoped feed: alerts, `config_audit` [settings rows owner-only], routing events, policy versions) reusing `incidents::timeline_for` + new `policy_entries`; `timeseries` points gained `saved_usd` (router + fallback + cache + prune per day) for the spent-vs-saved chart.
 - **Small fixes found on the way**: the Quality page's quality query ignored `?days=` (hard-coded 30); `RuntimePage.band_under` / `band_over` were empty strings, so the band boundary labels rendered blank (filled with `{tokens}` templates, which also clears i18n-check); guides referencing the old Overview numbers now point at Spend; the brand rename's guide pass had renamed the literal header `X-Inferon-Session-Id` — restored.
 - **Gates**: Rust 638 tests, clippy clean; web tsc / eslint / i18n-check / knip clean, 224 unit tests, `next build --webpack` green; `check-guides.py` ok.
+
+---
+
+## Live verification (2026-12-29, v0.1.5 deployed)
+
+- Tag `v0.1.5` CI deploy: success (checks + host rebuild).
+- `/dashboard` (en) 200 and renders the decision bands: "Do this next", "Where the money goes", "Spent vs saved", "What changed". `/fr/dashboard` 200 with "À faire ensuite".
+- `GET /v1/dashboard/api/changes?days=30` (session) 200 `{timeline, window_days}` with 49 entries.
+- `GET /v1/dashboard/api/timeseries?days=7` 200, every point carries `saved_usd`.
+- `/dashboard/spend`, `/dashboard/spend?days=7&metric=cost`, `/dashboard/quality`, `/dashboard/quality?days=7&metric=tokens` all 200 and render the moved "Usage over time" chart with its metric tabs.
+- Landing `/`, `/healthz`, `/api/health` 200; operator `/operator/slo` 200; `/v1/models` 200.
