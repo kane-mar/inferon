@@ -1,5 +1,58 @@
 # Refinement Log
 
+## 2026-12-29 — performance-priced cost optimization: 159, 160 captured
+
+A consulting-role description (AI cost & architecture optimization, paid as 20–30%
+of first-year savings) mapped almost one-to-one to shipped Inferon features. The
+two gaps it exposed were captured at the top of the pullable list:
+
+- **ITEM-159** — period savings statement with a frozen baseline: the settlement
+  artifact a savings-share engagement needs (lockable baseline, attribution,
+  exclusions, export + revocable share).
+- **ITEM-160** — agent-loop / repeated-call waste detector: the one consulting
+  move a gateway could not see yet; a priced finding from traces, no new write
+  path.
+
+Recorded in `wiki/llm-inference/inferon-savings-based-pricing.md`.
+
+## 2026-12-29 — ITEM-156, 157, 158 delivered: alert webhooks, provider breaker, incident/SLO view
+
+The three LLMOps gaps captured 2026-12-26 are done, test-first (pure rules) and
+verified with the full local gates (Rust 638 tests + clippy; web tsc, eslint,
+i18n-check, knip, unit tests, `next build --webpack`). No Docker/Postgres on this
+machine, so the three new migrations (058 alert_webhooks, 059 provider_breakers)
+and the SQL paths were not exercised against a live database here.
+
+- **ITEM-156** — signed webhooks per workspace, fired/refired/cleared, five
+  signal families, bounded retries, test delivery, secret shown once.
+  Families are the alert lifecycle's five signals; budget-refusal and
+  rate-limit counts are trace fields, not episodes, so they are not families yet.
+- **ITEM-157** — provider breaker with a process-local request-path mirror;
+  tripped providers skipped, all-tripped typed `no_provider`, fallback steps
+  tried when the primary cannot be routed; manual override audited.
+- **ITEM-158** — operator incident timeline (alerts + audit + routing events)
+  and per-workspace SLO with error budget on the ITEM-136 small-prompt basis.
+
+Nothing is left pullable: the backlog returns to ITEM-112 (blocked on the PO
+host decision) and the gated block.
+
+## 2026-12-26 — three LLMOps gaps captured: 156, 157, 158
+
+The LLMOps / AI Infrastructure Engineer role description (see
+`wiki/llm-inference/inferon-llmops-persona.md`) mapped to shipped features left three
+gaps that had no backlog item:
+
+- **ITEM-156** — push alerts to a channel: signed webhook on the existing alert
+  lifecycle, async with retries, test action. Top of the pullable list.
+- **ITEM-157** — provider circuit breaker: incident-scoped demotion (healthy → tripped
+  → half-open → healthy) driven by the same error/latency signals, operator override
+  audited, state in Postgres.
+- **ITEM-158** — incident timeline and SLO view: joins alert lifecycle, routing
+  events, config audit and traces; per-workspace SLO with error budget, basis stated.
+
+Ranked 156 → 157 → 158 by value. The gated block is unchanged; ITEM-112 stays blocked
+on the PO host decision.
+
 ## 2026-11-07 — pullable region empty; what is left is a PO decision
 
 Delivered this session, all live: the guide suite (ITEM-116..121, 29 pages), and the four

@@ -69,3 +69,14 @@
 - Disposition: New
 - Raw: raw/llm-inference/2026-11-05-inferon-licence-direction.md
 - Created: inferon-licence-decision.md
+
+## [2026-12-26] ingest | LLMOps / AI Infrastructure Engineer role
+- Disposition: New
+- Source: role description quoted from a Gemini conversation (Kane Mar)
+- Created: inferon-llmops-persona.md (job clause -> shipped feature map; 3 gaps captured)
+
+## [2026-12-29] ingest | Cost optimization as a service, performance-priced
+- Disposition: New
+- Source: Gemini conversation quoted by Kane Mar (AI Cost & Architecture Optimization, performance pricing)
+- Created: inferon-savings-based-pricing.md
+- Captured gaps: ITEM-159 (period savings statement + frozen baseline), ITEM-160 (agent-loop / repeated-call waste detector)
