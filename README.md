@@ -107,7 +107,8 @@ This is measured on every change, not promised:
 **Base URL:** `https://inferon.agilefederation.com/v1` (OpenAI-compatible).
 
 Task guides, from the first request to the things that break:
-**[guides/README.md](guides/README.md)**.
+**[guides/README.md](guides/README.md)**, also hosted with search at
+**<https://kane-mar.github.io/inferon/>**.
 
 ### 1. Sign in (self-serve)
 

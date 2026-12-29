@@ -1,5 +1,15 @@
 # Refinement Log
 
+## 2026-12-29 — ITEM-112 closed: docs live on GitHub Pages
+
+The docs site had been marked "blocked on PO host choice" since 2026-11-05, but
+ITEM-151 had already settled it: the repo is public, GitHub Pages publishes
+`guides/` on merge to master (`kane-mar.github.io/inferon/`, search index 200).
+Closed at PO request. Two AC gaps were closed in the close-out: `mkdocs.yml` gained
+the repo/edit-URI + edit/view actions ("Edit this page") and the README links the
+hosted site. Recorded deviation: no custom domain (`docs.inferon.agilefederation.com`)
+or apex `/docs` redirect — DNS + a Pages setting later, no code.
+
 ## 2026-12-29 — dashboard reads as a page of numbers: ITEM-161 captured
 
 PO feedback after reviewing the live dashboard: it leads with six KPI cards, an

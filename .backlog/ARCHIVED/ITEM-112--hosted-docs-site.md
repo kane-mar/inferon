@@ -87,3 +87,34 @@ successor, Zensical, reads the same `mkdocs.yml`). Migrate before that date.
 
 **Source:** PO request, 2026-11-05 ("i want the documentation to be hosted
 somewhere… identify a site that hosts technical documentation for free").
+
+---
+
+## Closed (2026-12-29, PO request)
+
+Settled as **GitHub Pages** at **https://kane-mar.github.io/inferon/** by ITEM-151
+(the repository is public, so no third-party host is needed; the CI `docs-site` job
+builds `guides/` with `mkdocs build --strict` and the `pages` job publishes it on
+merge to master). Live verified: site 200, `search/search_index.json` 200.
+
+What changed here in the close-out:
+- `mkdocs.yml` gained `repo_url` / `repo_name` / `edit_uri: edit/master/guides/`
+  and the `content.action.edit` / `content.action.view` features, so every page
+  carries "Edit this page" (AC6).
+- `README.md` now links the hosted site beside `guides/README.md` (AC3).
+
+Acceptance criteria, honestly:
+- **AC1 partially met** — the docs are published for free with TLS, but at
+  `kane-mar.github.io/inferon/`, not `docs.inferon.agilefederation.com`, and there
+  is no apex `/docs` redirect. Moving to a custom domain later is DNS + a Pages
+  custom-domain setting, no code.
+- **AC2, AC4 met.** **AC5 met** by the existing nav (using, config, troubleshooting,
+  self-hosted, licence) — no separate Concepts/Reference/Release-notes sections.
+- **AC3, AC6 met** after the two config/README edits above.
+- **AC7** met by the guide link checker (`scripts/check-guides.py`) and the strict
+  build; no redirect mechanism for moved pages (none have moved).
+- **AC8** — GitHub Pages renders the deployed site; search index returns 200; the
+  strict build and the guide check run in CI.
+- **AC9** met by `scripts/check-guides.py` (mean sentence under 25 words).
+- **Revisit trigger unchanged:** MkDocs Material EOL 2027-05-05 (Zensical reads the
+  same `mkdocs.yml`).

@@ -7,6 +7,9 @@ docs_dir: guides
 # ITEM-112: hosted on GitHub Pages, because the repository is public. The project
 # site lives under /inferon/, so absolute links and the sitemap need that prefix.
 site_url: https://kane-mar.github.io/inferon/
+repo_url: https://github.com/kane-mar/inferon
+repo_name: kane-mar/inferon
+edit_uri: edit/master/guides/
 
 exclude_docs: |
   inferon-cost-audit.md
@@ -23,6 +26,8 @@ theme:
     - search.suggest
     - search.highlight
     - content.code.copy
+    - content.action.edit
+    - content.action.view
     - toc.follow
   palette:
     - media: '(prefers-color-scheme: light)'
