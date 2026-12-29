@@ -1,6 +1,6 @@
 # Spend, sessions, and why the total differs from the provider's bill
 
-**Spend** answers "where did the money go" and **Overview** answers "how much". This page
+**Overview** answers "what needs a decision" and **Spend** answers "where did the money go". This page
 explains what is behind both, so a number that disagrees with a provider invoice can be
 explained instead of argued about.
 
@@ -22,8 +22,8 @@ hardware, not an unknown model.
 
 ## Sessions: what one user transaction cost
 
-Requests are the wrong unit for an agent. Send `X-Inferon LLMOps-Session-Id` (any bounded
-printable id) with every call of one transaction and **Overview → Sessions** groups them:
+Requests are the wrong unit for an agent. Send `X-Inferon-Session-Id` (any bounded
+printable id) with every call of one transaction and **Spend → Sessions** groups them:
 
 ```json
 {"distribution":{"p50_cost_usd":"0.0041","p95_cost_usd":"0.0230","sessions":37},"sessions":[…]}
@@ -62,7 +62,7 @@ has its own private window.
 
 ## How to confirm it worked
 
-- **Overview → Total cost** matches the sum of the by-model table for the same window.
+- The **Spend** total matches the sum of the by-model table for the same window.
 - A `local` model's rows show `$0` and its savings are still attributed (the counterfactual
   is reported even when the actual cost is zero).
 - A trace you can name (by `x-inferon-trace-id`) has the same cost in **Transactions** as

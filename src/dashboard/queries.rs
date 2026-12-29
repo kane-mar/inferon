@@ -72,7 +72,7 @@ type KeyAggregateRow = (Option<uuid::Uuid>, String, i64, i64, i64, Decimal, i64)
 
 /// `(date, requests, errors, cost, prompt_tokens, completion_tokens, avg_ttft,
 /// avg_duration)` — one daily bucket.
-type TimeseriesRow = (String, i64, i64, Decimal, i64, i64, Option<f64>, Option<f64>);
+type TimeseriesRow = (String, i64, i64, Decimal, i64, i64, Option<f64>, Option<f64>, Decimal);
 
 /// Shared aggregate query plumbing. `tenant` is `Some(id)` for tenant-scoped
 /// views and `None` for the operator's platform-wide views (ITEM-013).
@@ -659,7 +659,9 @@ async fn query_timeseries(
                     COALESCE(SUM(t.prompt_tokens), 0),
                     COALESCE(SUM(t.completion_tokens), 0),
                     AVG(t.time_to_first_token_ms)::float8,
-                    AVG(t.total_duration_ms)::float8
+                    AVG(t.total_duration_ms)::float8,
+                    COALESCE(SUM(t.savings_usd + t.cache_savings_usd
+                        + COALESCE((t.prune_event->>'usd_saved_est')::numeric, 0)), 0)
              FROM generate_series(
                  (NOW() - (($2 + $3 - 1) * INTERVAL '1 day'))::date,
                  (NOW() - ($3 * INTERVAL '1 day'))::date,
@@ -688,12 +690,14 @@ async fn query_timeseries(
                 completion_tokens,
                 avg_ttft_ms,
                 avg_duration_ms,
+                saved,
             )| {
                 json!({
                     "date": date,
                     "requests": requests,
                     "errors": errors,
                     "cost_usd": cost.to_string(),
+                    "saved_usd": saved.to_string(),
                     "prompt_tokens": prompt_tokens,
                     "completion_tokens": completion_tokens,
                     "avg_ttft_ms": avg_ttft_ms,

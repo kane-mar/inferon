@@ -417,6 +417,8 @@ export type TimeseriesPoint = {
   requests: number;
   errors: number;
   cost_usd: string;
+  /** ITEM-161: what was saved on that day (router + fallback + cache + prune). */
+  saved_usd: string;
   prompt_tokens: number;
   completion_tokens: number;
   avg_ttft_ms: number | null;
@@ -438,6 +440,9 @@ export type KeyRow = {
   last_used_at: string | null;
   /** ITEM-047: monthly cap in cents; 0 = no limit. */
   spend_limit_cents: number;
+  /** ITEM-095: per-key requests/tokens per minute; 0 = no limit. */
+  rpm_limit: number;
+  tpm_limit: number;
 };
 
 export type Role = 'owner' | 'member';
@@ -916,6 +921,12 @@ export type OperatorIncidents = {
   window_days: number;
 };
 
+/** ITEM-161: the workspace's own "What changed" feed. */
+export type TenantChanges = {
+  timeline: IncidentTimelineEntry[];
+  window_days: number;
+};
+
 export type WorkspaceSlo = {
   tenant_id: string;
   requests: number;
@@ -1121,6 +1132,11 @@ export class InferonApi {
       undefined,
       { cookie },
     );
+  }
+
+  /** ITEM-161: the workspace's recent changes (alerts, breakers, policy, settings). */
+  changes(days: number, cookie?: string): Promise<TenantChanges> {
+    return this.request('GET', `/v1/dashboard/api/changes${windowQuery(days)}`, undefined, { cookie });
   }
 
   waste(days: number, cookie?: string): Promise<Waste> {

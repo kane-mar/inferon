@@ -29,6 +29,13 @@ describe('summarizeTimelineEntry', () => {
       .toBe('router_threshold');
   });
 
+  it('reads a policy version and who published it', () => {
+    expect(summarizeTimelineEntry({
+      kind: 'policy_version',
+      detail: { version: 7, source: 'operator' },
+    })).toBe('v7 · operator');
+  });
+
   it('falls back to the model, then empty', () => {
     expect(summarizeTimelineEntry({ kind: 'other', model: 'gpt-x' })).toBe('gpt-x');
     expect(summarizeTimelineEntry({ kind: 'other' })).toBe('');

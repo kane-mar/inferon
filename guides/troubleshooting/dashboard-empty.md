@@ -41,7 +41,7 @@ way. It only empties **Datasets**.
 ## How to confirm it worked
 
 - The next request's trace id appears in **Quality → Traffic** within a second or two.
-- **Overview → Requests** moves.
+- **Spend → Requests** moves.
 - The workspace id on the page matches the one on the key's row
   (**Settings → API keys → Last used** updates for the right key).
 

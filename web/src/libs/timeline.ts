@@ -28,6 +28,11 @@ export function summarizeTimelineEntry(entry: TimelineEntryLike): string {
     const actor = detail.actor ? String(detail.actor) : '';
     return [reason, actor].filter(Boolean).join(' · ');
   }
+  if (entry.kind === 'policy_version') {
+    const version = detail.version != null ? `v${String(detail.version)}` : '';
+    const source = detail.source ? String(detail.source) : '';
+    return [version, source].filter(Boolean).join(' · ');
+  }
   if (entry.setting) {
     return entry.setting;
   }

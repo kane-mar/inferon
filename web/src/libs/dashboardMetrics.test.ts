@@ -14,6 +14,7 @@ import {
   moneyDeltaPct,
   seriesTotals,
   spendRows,
+  spentSavedSeries,
   spiked,
   trend,
 } from './dashboardMetrics';
@@ -23,6 +24,7 @@ const point = (overrides: Partial<TimeseriesPoint> = {}): TimeseriesPoint => ({
   requests: 10,
   errors: 1,
   cost_usd: '0.25',
+  saved_usd: '0.10',
   prompt_tokens: 100,
   completion_tokens: 50,
   avg_ttft_ms: 400,
@@ -160,5 +162,18 @@ describe('spendRows', () => {
 
   it('keeps a sub-cent cost, which is still spend', () => {
     expect(spendRows(rows, true)[0]?.cost_usd).toBe('0.0042');
+  });
+});
+
+describe('spentSavedSeries', () => {
+  it('reads spent and saved per day as numbers', () => {
+    const series = spentSavedSeries([
+      point({ date: '2026-10-05', cost_usd: '0.25', saved_usd: '0.10' }),
+      point({ date: '2026-10-06', cost_usd: '0.50', saved_usd: '0' }),
+    ]);
+
+    expect(series.labels).toEqual(['2026-10-05', '2026-10-06']);
+    expect(series.spent).toEqual([0.25, 0.5]);
+    expect(series.saved).toEqual([0.1, 0]);
   });
 });

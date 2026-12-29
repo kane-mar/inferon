@@ -3,6 +3,7 @@
 
 import type { AuditData } from '@/features/dashboard/AuditCards';
 import type { SpendBreakdownRow } from '@/features/dashboard/SpendBreakdown';
+import type { ChartMetric } from '@/libs/dashboardMetrics';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
@@ -17,9 +18,10 @@ import { CELL, HEAD_LEFT, HEAD_RIGHT } from '@/features/dashboard/reportFormat';
 import { reportDays } from '@/features/dashboard/reportWindow';
 import { ShareAuditPanel } from '@/features/dashboard/ShareAuditPanel';
 import { SpendBreakdown } from '@/features/dashboard/SpendBreakdown';
+import { UsageChart } from '@/features/dashboard/UsageChart';
 import { WindowChip } from '@/features/dashboard/WindowChip';
 import { PageHeader } from '@/features/shell/PageHeader';
-import { formatCompact, formatInt, spendRows } from '@/libs/dashboardMetrics';
+import { CHART_METRICS, formatCompact, formatInt, spendRows } from '@/libs/dashboardMetrics';
 import { InferonApi } from '@/libs/InferonApi';
 import { share } from '@/libs/segments';
 import { currentSession } from '@/libs/session';
@@ -35,7 +37,7 @@ import { currentSession } from '@/libs/session';
  */
 export default async function SpendReportPage(props: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ days?: string; hide_zero?: string }>;
+  searchParams: Promise<{ days?: string; hide_zero?: string; metric?: string }>;
 }) {
   const { locale } = await props.params;
   setRequestLocale(locale);
@@ -48,6 +50,10 @@ export default async function SpendReportPage(props: {
   const params = await props.searchParams;
   const days = reportDays(params);
   const hideZero = params.hide_zero === '1';
+  const metric: ChartMetric = (CHART_METRICS as readonly string[]).includes(params.metric ?? '')
+    ? (params.metric as ChartMetric)
+    : 'requests';
+  const usage = await getTranslations({ locale, namespace: 'UsageChart' });
   const t = await getTranslations({ locale, namespace: 'DashboardIndexPage' });
   const heading = await getTranslations({ locale, namespace: 'SpendReportPage' });
   const auditCopy = await getTranslations({ locale, namespace: 'AuditPage' });
@@ -56,7 +62,7 @@ export default async function SpendReportPage(props: {
   // ITEM-103: the unit of work — what one client transaction costs — is a spend
   // question, so it lives here rather than beside the latency numbers.
   // ITEM-142: the audit's inputs come with them: one page, one window, one fetch.
-  const [byModel, byProvider, byKey, byPrompt, keys, sessions, summary, waste, quality, shares]
+  const [byModel, byProvider, byKey, byPrompt, keys, sessions, summary, waste, quality, shares, series]
     = await Promise.all([
       api.byModel(days, session.cookie),
       api.byProvider(days, 0, session.cookie),
@@ -68,6 +74,7 @@ export default async function SpendReportPage(props: {
       api.waste(days, session.cookie),
       api.quality(days, session.cookie),
       api.auditShares(session.cookie),
+      api.timeseries(days, 0, session.cookie),
     ]);
 
   const overall = quality.overall;
@@ -174,6 +181,25 @@ export default async function SpendReportPage(props: {
           icon="down"
           value={money(summary.value.saved_usd)}
           window={days}
+        />
+      </div>
+
+      {/* ITEM-161: the five-metric usage chart (with its tabs) moved off the
+          Overview onto the money and quality reports. */}
+      <div className="mt-6">
+        <UsageChart
+          series={series}
+          days={days}
+          metric={metric}
+          basePath="/dashboard/spend"
+          measure={usage('measure')}
+          labels={{
+            requests: usage('requests'),
+            cost: usage('cost'),
+            tokens: usage('tokens'),
+            ttft: usage('ttft'),
+            errors: usage('errors'),
+          }}
         />
       </div>
 

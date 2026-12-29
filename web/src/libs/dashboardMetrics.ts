@@ -14,6 +14,13 @@ export const CHART_METRICS: ChartMetric[] = ['requests', 'cost', 'tokens', 'ttft
  * number **only** to position it on an axis; the displayed money value always
  * comes from the string via `money`.
  */
+/** ITEM-161: the two-series daily trend on the decision page (spent vs saved). */
+export const spentSavedSeries = (points: TimeseriesPoint[]) => ({
+  labels: points.map(point => point.date),
+  spent: points.map(point => Number(point.cost_usd)),
+  saved: points.map(point => Number(point.saved_usd)),
+});
+
 export const chartValue = (point: TimeseriesPoint, metric: ChartMetric): number | null => {
   switch (metric) {
     case 'requests':

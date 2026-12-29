@@ -24,6 +24,32 @@ pub async fn operator_incidents(
     }
 }
 
+/// GET /v1/dashboard/api/changes?days=7 — the workspace's own "What changed"
+/// feed (ITEM-161): alerts, breaker trips, settings changes (owner only), policy
+/// versions and routing events over the window.
+pub async fn tenant_changes(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(window): Query<Window>,
+) -> Response {
+    let (tenant_id, role) = match session_membership(&state, &headers).await {
+        Ok(membership) => membership,
+        Err(resp) => return resp,
+    };
+    match crate::incidents::tenant_timeline(&state.db, tenant_id, window.days()).await {
+        Ok(mut timeline) => {
+            if role != "owner" {
+                timeline.retain(|entry| entry.kind != "config_change");
+            }
+            json_ok(json!({
+                "timeline": timeline,
+                "window_days": window.days(),
+            }))
+        }
+        Err(e) => db_err(e),
+    }
+}
+
 /// GET /v1/dashboard/api/operator/slo?days=7 — per-workspace SLO verdicts and
 /// error budget, against the stated targets and basis.
 pub async fn operator_slo(

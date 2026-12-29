@@ -107,25 +107,53 @@ pub fn order_timeline(mut entries: Vec<TimelineEntry>, cap: usize) -> Vec<Timeli
 const ISO: &str = r#"'YYYY-MM-DD"T"HH24:MI:SS"Z"'"#;
 
 /// Read the timeline for a window: alert lifecycle, control-plane audit
-/// (policy changes and breaker trips), and routing events from traces.
+/// (policy changes and breaker trips), routing events from traces and policy
+/// version changes. `tenant` = `None` for the operator's platform-wide view.
 pub async fn timeline(pool: &sqlx::PgPool, days: i64) -> Result<Vec<TimelineEntry>, sqlx::Error> {
-    let mut entries = alert_entries(pool, days).await?;
-    entries.extend(audit_entries(pool, days).await?);
-    entries.extend(routing_entries(pool, days).await?);
+    timeline_for(pool, None, days).await
+}
+
+/// The tenant-scoped timeline behind the Overview's "What changed" feed (ITEM-161).
+pub async fn tenant_timeline(
+    pool: &sqlx::PgPool,
+    tenant_id: Uuid,
+    days: i64,
+) -> Result<Vec<TimelineEntry>, sqlx::Error> {
+    timeline_for(pool, Some(tenant_id), days).await
+}
+
+async fn timeline_for(
+    pool: &sqlx::PgPool,
+    tenant: Option<Uuid>,
+    days: i64,
+) -> Result<Vec<TimelineEntry>, sqlx::Error> {
+    let mut entries = alert_entries(pool, tenant, days).await?;
+    entries.extend(audit_entries(pool, tenant, days).await?);
+    entries.extend(routing_entries(pool, tenant, days).await?);
+    entries.extend(policy_entries(pool, tenant, days).await?);
     Ok(order_timeline(entries, TIMELINE_CAP))
 }
 
-async fn alert_entries(pool: &sqlx::PgPool, days: i64) -> Result<Vec<TimelineEntry>, sqlx::Error> {
+async fn alert_entries(
+    pool: &sqlx::PgPool,
+    tenant: Option<Uuid>,
+    days: i64,
+) -> Result<Vec<TimelineEntry>, sqlx::Error> {
     let query = format!(
         "SELECT tenant_id, class, detail,
                 to_char(first_fired_at AT TIME ZONE 'UTC', {ISO}),
                 to_char(cleared_at AT TIME ZONE 'UTC', {ISO})
          FROM alerts
-         WHERE first_fired_at >= NOW() - $1 * INTERVAL '1 day'
-            OR cleared_at >= NOW() - $1 * INTERVAL '1 day'"
+         WHERE (first_fired_at >= NOW() - $1 * INTERVAL '1 day'
+            OR cleared_at >= NOW() - $1 * INTERVAL '1 day')
+           AND ($2::uuid IS NULL OR tenant_id = $2)"
     );
     let rows: Vec<(Uuid, String, Value, String, Option<String>)> =
-        sqlx::query_as(&query).bind(days).fetch_all(pool).await?;
+        sqlx::query_as(&query)
+            .bind(days)
+            .bind(tenant)
+            .fetch_all(pool)
+            .await?;
     let mut entries = Vec::new();
     for (tenant_id, class, detail, fired_at, cleared_at) in rows {
         entries.push(TimelineEntry {
@@ -154,16 +182,25 @@ async fn alert_entries(pool: &sqlx::PgPool, days: i64) -> Result<Vec<TimelineEnt
 
 type AuditTimelineRow = (Uuid, String, String, Option<Value>, Option<Value>, String);
 
-async fn audit_entries(pool: &sqlx::PgPool, days: i64) -> Result<Vec<TimelineEntry>, sqlx::Error> {
+async fn audit_entries(
+    pool: &sqlx::PgPool,
+    tenant: Option<Uuid>,
+    days: i64,
+) -> Result<Vec<TimelineEntry>, sqlx::Error> {
     let query = format!(
         "SELECT tenant_id, actor_login, setting, before_value, after_value,
                 to_char(recorded_at AT TIME ZONE 'UTC', {ISO})
          FROM config_audit
          WHERE recorded_at >= NOW() - $1 * INTERVAL '1 day'
+           AND ($2::uuid IS NULL OR tenant_id = $2)
          ORDER BY recorded_at DESC
          LIMIT 200"
     );
-    let rows: Vec<AuditTimelineRow> = sqlx::query_as(&query).bind(days).fetch_all(pool).await?;
+    let rows: Vec<AuditTimelineRow> = sqlx::query_as(&query)
+        .bind(days)
+        .bind(tenant)
+        .fetch_all(pool)
+        .await?;
     Ok(rows
         .into_iter()
         .map(|(tenant_id, actor, setting, before, after, at)| {
@@ -209,6 +246,7 @@ fn breaker_entry(after: &Option<Value>) -> (&'static str, Option<Uuid>) {
 
 async fn routing_entries(
     pool: &sqlx::PgPool,
+    tenant: Option<Uuid>,
     days: i64,
 ) -> Result<Vec<TimelineEntry>, sqlx::Error> {
     let query = format!(
@@ -218,11 +256,16 @@ async fn routing_entries(
          FROM traces
          WHERE created_at >= NOW() - $1 * INTERVAL '1 day'
            AND (routing_event IS NOT NULL OR router_event IS NOT NULL)
+           AND ($2::uuid IS NULL OR tenant_id = $2)
          ORDER BY created_at DESC
          LIMIT 200"
     );
     let rows: Vec<(Uuid, Option<Uuid>, String, Value, String)> =
-        sqlx::query_as(&query).bind(days).fetch_all(pool).await?;
+        sqlx::query_as(&query)
+            .bind(days)
+            .bind(tenant)
+            .fetch_all(pool)
+            .await?;
     Ok(rows
         .into_iter()
         .map(|(tenant_id, provider_id, model, event, at)| TimelineEntry {
@@ -233,6 +276,48 @@ async fn routing_entries(
             model: Some(model),
             setting: None,
             detail: event,
+        })
+        .collect())
+}
+
+/// Policy version changes (ITEM-064). For the operator's platform view only
+/// manual steers (`evidence.source = operator`) are listed; a workspace's own
+/// feed shows every version published for it.
+async fn policy_entries(
+    pool: &sqlx::PgPool,
+    tenant: Option<Uuid>,
+    days: i64,
+) -> Result<Vec<TimelineEntry>, sqlx::Error> {
+    let query = format!(
+        "SELECT tenant_id, version, evidence, router_threshold,
+                to_char(created_at AT TIME ZONE 'UTC', {ISO})
+         FROM tenant_policies
+         WHERE created_at >= NOW() - $1 * INTERVAL '1 day'
+           AND ($2::uuid IS NULL OR tenant_id = $2)
+           AND ($2::uuid IS NOT NULL OR evidence->>'source' = 'operator')
+         ORDER BY created_at DESC
+         LIMIT 200"
+    );
+    let rows: Vec<(Uuid, i64, Value, Option<f64>, String)> =
+        sqlx::query_as(&query)
+            .bind(days)
+            .bind(tenant)
+            .fetch_all(pool)
+            .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(tenant_id, version, evidence, threshold, at)| TimelineEntry {
+            at,
+            kind: "policy_version",
+            tenant_id,
+            provider_id: None,
+            model: None,
+            setting: None,
+            detail: serde_json::json!({
+                "version": version,
+                "source": evidence.get("source").and_then(Value::as_str),
+                "router_threshold": threshold,
+            }),
         })
         .collect())
 }

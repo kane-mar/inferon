@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kane Mar
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import type { ChartMetric } from '@/libs/dashboardMetrics';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { Card } from '@/features/dashboard/Card';
@@ -10,9 +11,10 @@ import { KpiCard } from '@/features/dashboard/KpiCard';
 import { OutcomeBar, ShareBar } from '@/features/dashboard/OutcomeBar';
 import { CELL, HEAD_LEFT, HEAD_RIGHT, percent, shortHash } from '@/features/dashboard/reportFormat';
 import { reportDays } from '@/features/dashboard/reportWindow';
+import { UsageChart } from '@/features/dashboard/UsageChart';
 import { WindowChip } from '@/features/dashboard/WindowChip';
 import { PageHeader } from '@/features/shell/PageHeader';
-import { formatInt } from '@/libs/dashboardMetrics';
+import { CHART_METRICS, formatInt } from '@/libs/dashboardMetrics';
 import { InferonApi } from '@/libs/InferonApi';
 import { errorClassKeys } from '@/libs/labels';
 import { metricTone, THRESHOLDS, toneText } from '@/libs/reportTone';
@@ -29,23 +31,29 @@ const successClass = (rate: number | null): string =>
  */
 export default async function QualityPage(props: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ days?: string }>;
+  searchParams: Promise<{ days?: string; metric?: string }>;
 }) {
   const { locale } = await props.params;
   setRequestLocale(locale);
 
-  const days = reportDays(await props.searchParams);
+  const params = await props.searchParams;
+  const days = reportDays(params);
+  const metric: ChartMetric = (CHART_METRICS as readonly string[]).includes(params.metric ?? '')
+    ? (params.metric as ChartMetric)
+    : 'requests';
   const session = await currentSession();
   if (!session) {
     redirect('/auth/login');
   }
 
   const t = await getTranslations({ locale, namespace: 'QualityPage' });
+  const usage = await getTranslations({ locale, namespace: 'UsageChart' });
   const api = InferonApi.fromEnv();
   // ITEM-105: a regression gate is a quality question, so evals live here.
-  const [data, evals] = await Promise.all([
-    api.quality(30, session.cookie),
+  const [data, evals, series] = await Promise.all([
+    api.quality(days, session.cookie),
     api.evals(session.cookie),
+    api.timeseries(days, 0, session.cookie),
   ]);
   const overall = data.overall;
   const evalsCopy = await getTranslations({ locale, namespace: 'EvalsPage' });
@@ -127,6 +135,24 @@ export default async function QualityPage(props: {
         <Card title={t('outcomes')} icon="quality">
           <OutcomeBar segments={outcomeSegments} labels={outcomeLabels} />
         </Card>
+      </div>
+
+      {/* ITEM-161: the usage chart and its metric tabs live here too. */}
+      <div className="mt-6">
+        <UsageChart
+          series={series}
+          days={days}
+          metric={metric}
+          basePath="/dashboard/quality"
+          measure={usage('measure')}
+          labels={{
+            requests: usage('requests'),
+            cost: usage('cost'),
+            tokens: usage('tokens'),
+            ttft: usage('ttft'),
+            errors: usage('errors'),
+          }}
+        />
       </div>
 
       {/* Two questions side by side, each a short list: why requests failed, and

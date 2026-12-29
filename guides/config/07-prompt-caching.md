@@ -9,7 +9,7 @@ what that saved; it cannot make a prompt cacheable.
 
 - **Cached %** per prompt (**Spend → Spend by system prompt**): the share of prompt
   tokens served from the provider's cache.
-- **Cache savings** (**Overview**, and per model in **Spend**): the difference between the
+- **Cache savings** (the cache share on **Spend**, and per model in **Spend**): the difference between the
   cached and uncached price for those tokens, in dollars.
 - Both come from the provider's own `usage` block (`prompt_cache_hit_tokens` /
   `prompt_tokens_details.cached_tokens`). If the provider does not report it, we report
@@ -52,7 +52,7 @@ audit](11-cost-audit-findings.md)) is exactly reason 1–3, priced in dollars.
 
 - **Spend → Spend by system prompt** shows the prompt's Cached % rising for the same
   system prompt hash.
-- **Overview → Cache savings** grows, and the per-request answer carries no error.
+- The cache share of **Spend → Saved** grows, and the per-request answer carries no error.
 - The trace holds `cached_prompt_tokens` and `cache_savings_usd`; a request that hit cache
   shows a non-zero count.
 

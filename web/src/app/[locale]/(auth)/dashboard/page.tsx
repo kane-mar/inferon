@@ -1,60 +1,71 @@
 // SPDX-FileCopyrightText: 2026 Kane Mar
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import type { DashboardView } from '@/features/dashboard/DashboardToolbar';
-import type { ChartMetric } from '@/libs/dashboardMetrics';
+import type { VerdictTone } from '@/libs/dashboardDecision';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { buttonVariants } from '@/components/ui/buttonVariants';
-import { AreaChart } from '@/features/dashboard/AreaChart';
 import { Card } from '@/features/dashboard/Card';
-import { ChartCard } from '@/features/dashboard/ChartCard';
-import {
-  CompareToggle,
-  MetricTabs,
-} from '@/features/dashboard/DashboardToolbar';
 import { Empty } from '@/features/dashboard/Empty';
-import { Icon } from '@/features/dashboard/Icon';
 import { KpiCard } from '@/features/dashboard/KpiCard';
 import { money } from '@/features/dashboard/money';
-import { WINDOWS } from '@/features/dashboard/reportWindow';
-import { StackedBars } from '@/features/dashboard/StackedBars';
+import { ShareBar } from '@/features/dashboard/OutcomeBar';
+import { reportDays } from '@/features/dashboard/reportWindow';
+import { SpentSavedChart } from '@/features/dashboard/SpentSavedChart';
 import { WindowChip } from '@/features/dashboard/WindowChip';
+import { PageHeader } from '@/features/shell/PageHeader';
+import { nextActions, safetyVerdicts, topDrivers } from '@/libs/dashboardDecision';
 import {
-  chartSeries,
-  deltaPct,
+  centsToUsd,
   errorRatePct,
   formatInt,
   formatMs,
   moneyDeltaPct,
+  spentSavedSeries,
 } from '@/libs/dashboardMetrics';
-import { attention } from '@/libs/dashboardOverview';
+import { dateTime } from '@/libs/datetime';
 import { Link } from '@/libs/I18nNavigation';
 import { InferonApi } from '@/libs/InferonApi';
-import { metricTone, THRESHOLDS, toneGlyphClass } from '@/libs/reportTone';
+import { metricTone, THRESHOLDS, toneText } from '@/libs/reportTone';
 import { currentSession } from '@/libs/session';
+import { summarizeTimelineEntry } from '@/libs/timeline';
 
-const CHART_METRICS: ChartMetric[] = ['requests', 'cost', 'tokens', 'ttft', 'errors'];
+/** The timeline kinds a workspace feed can contain, and their label keys. */
+const KIND_KEYS = [
+  'alert_fired',
+  'alert_cleared',
+  'breaker_tripped',
+  'breaker_cleared',
+  'breaker_half_open',
+  'config_change',
+  'routing_event',
+  'policy_version',
+] as const;
 
-type SearchParams = { days?: string; compare?: string; metric?: string; hide_zero?: string };
-
-const parseView = (params: SearchParams): DashboardView => {
-  const days = Number(params.days) as DashboardView['days'];
-  return {
-    days: (WINDOWS as readonly number[]).includes(days) ? days : 30,
-    compare: params.compare === '1',
-    metric: CHART_METRICS.includes(params.metric as ChartMetric)
-      ? (params.metric as ChartMetric)
-      : 'requests',
-    hideZero: params.hide_zero === '1',
-  };
+const STATUS_KEY: Record<VerdictTone, 'status_good' | 'status_warn' | 'status_bad' | 'status_neutral' | 'status_unset'> = {
+  good: 'status_good',
+  warn: 'status_warn',
+  bad: 'status_bad',
+  neutral: 'status_neutral',
+  unset: 'status_unset',
 };
+
+const FEED_LIMIT = 8;
 
 type DashboardIndexPageProps = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<SearchParams>;
+  searchParams: Promise<{ days?: string }>;
 };
 
+/**
+ * ITEM-161: the Overview as a one-page decision summary.
+ *
+ * Four bands: the verdict (safe? what did it cost and save? is quality good?),
+ * "Do this next" (ranked, priced actions linked to their control), where the
+ * money goes (top drivers and the spent-vs-saved trend), and what changed.
+ * A number earns its place with a target, a change or an action; the full
+ * metric reports live on the Bill and Quality pages.
+ */
 export default async function DashboardIndexPage(props: DashboardIndexPageProps) {
   const { locale } = await props.params;
   setRequestLocale(locale);
@@ -64,48 +75,50 @@ export default async function DashboardIndexPage(props: DashboardIndexPageProps)
     redirect('/auth/login');
   }
 
-  const view = parseView(await props.searchParams);
+  const days = reportDays(await props.searchParams);
   const t = await getTranslations({ locale, namespace: 'DashboardIndexPage' });
-
   const api = InferonApi.fromEnv();
-  // The single dashboard draws from every report. A report that fails costs its
-  // own card, never the page (the performance model once 500'd and blanked it).
-  const [summary, previous, series, previousSeries, waste]
-    = await Promise.all([
-      api.summary(view.days, 0, session.cookie),
-      view.compare ? api.summary(view.days, view.days, session.cookie) : null,
-      api.timeseries(view.days, 0, session.cookie),
-      view.compare ? api.timeseries(view.days, view.days, session.cookie) : null,
-      api.waste(view.days, session.cookie),
-    ]);
-  // A failing report costs its own finding, never the page.
-  const payloads = await api.payloads(view.days, session.cookie).catch(() => null);
-  const findings = attention({ summary, waste, payloads });
-  const costDelta = previous
-    ? moneyDeltaPct(summary.total_cost_usd, previous.total_cost_usd)
-    : null;
-  const ttftDelta = previous ? deltaPct(summary.ttft_p95_ms, previous.ttft_p95_ms) : null;
-  const errorRate = errorRatePct(summary.requests, summary.errors);
-
-  const metricLabels: Record<ChartMetric, string> = {
-    requests: t('requests'),
-    cost: t('cost'),
-    tokens: t('tokens'),
-    ttft: t('ttft'),
-    errors: t('errors'),
-  };
+  // Each report's failure costs its own band, never the page (AC6).
+  const [
+    summary,
+    previous,
+    series,
+    quality,
+    waste,
+    payloads,
+    config,
+    keys,
+    providers,
+    byModel,
+    changes,
+  ] = await Promise.all([
+    api.summary(days, 0, session.cookie).catch(() => null),
+    api.summary(days, days, session.cookie).catch(() => null),
+    api.timeseries(days, 0, session.cookie).catch(() => null),
+    api.quality(days, session.cookie).catch(() => null),
+    api.waste(days, session.cookie).catch(() => null),
+    api.payloads(days, session.cookie).catch(() => null),
+    api.config(session.cookie).catch(() => null),
+    api.keys(session.cookie).catch(() => null),
+    api.providers(session.cookie).catch(() => null),
+    api.byModel(days, session.cookie).catch(() => null),
+    api.changes(days, session.cookie).catch(() => null),
+  ]);
 
   const header = (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-semibold">{t('title_bar')}</h1>
-      </div>
-      <div className="flex items-center gap-2">
-        <WindowChip days={view.days} />
-        <CompareToggle {...view} label={t('compare')} />
-      </div>
-    </div>
+    <PageHeader title={t('title_bar')} action={<WindowChip days={days} />} />
   );
+
+  if (!summary) {
+    return (
+      <>
+        {header}
+        <div className="mt-6">
+          <Empty label={t('report_unavailable')} />
+        </div>
+      </>
+    );
+  }
 
   if (summary.requests === 0) {
     return (
@@ -131,172 +144,274 @@ export default async function DashboardIndexPage(props: DashboardIndexPageProps)
     );
   }
 
+  const deltaOf = (current: string, before: string | undefined) =>
+    (previous && before != null ? moneyDeltaPct(current, before) : null);
+
+  const [budgetVerdict, errorVerdict, latencyVerdict] = safetyVerdicts({ summary, config });
+  const actions = nextActions({ summary, waste, payloads, config, keys, providers });
+  const drivers = topDrivers(byModel?.models ?? []);
+  const spentSaved = series ? spentSavedSeries(series.points) : null;
+
+  const errorRate = errorRatePct(summary.requests, summary.errors);
+  const overall = quality?.overall;
+  const passRate = overall?.success_rate ?? null;
+  const feed = [...(changes?.timeline ?? [])].slice(0, FEED_LIMIT);
+
+  const verdictRow = (
+    label: string,
+    value: string,
+    basis: string,
+    tone: VerdictTone,
+  ) => (
+    <div className="
+      flex items-baseline justify-between gap-3 border-b py-2
+      last:border-0
+    "
+    >
+      <div>
+        <div className="text-sm text-muted-foreground">{label}</div>
+        <div className="text-xs text-muted-foreground">{basis}</div>
+      </div>
+      <div className="text-right">
+        <div className="text-sm tabular-nums">{value}</div>
+        <div className={`
+          text-xs
+          ${tone === 'good' ? '' : toneText(tone === 'unset' ? 'neutral' : tone)}
+        `}
+        >
+          {t(STATUS_KEY[tone])}
+        </div>
+      </div>
+    </div>
+  );
+
+  const evidence = (action: (typeof actions)[number]): string => {
+    switch (action.kind) {
+      case 'errors':
+        return t('evidence_errors', { count: action.count });
+      case 'latency':
+        return t('evidence_latency', { ms: formatMs(summary.ttft_p95_ms) });
+      case 'breaker':
+        return t('evidence_breaker', { count: action.count });
+      case 'budget':
+        return t('evidence_budget', { amount: money(action.amount) });
+      case 'waste':
+        return t('evidence_waste', { amount: money(action.amount), count: action.count });
+      case 'lint':
+        return t('evidence_lint', { amount: money(action.amount), count: action.count });
+      case 'keys':
+        return t('evidence_keys', { count: action.count });
+    }
+  };
+
+  const kindLabel = (kind: string): string => {
+    const known = (KIND_KEYS as readonly string[]).includes(kind);
+    return known ? t(`kind_${kind}` as Parameters<typeof t>[0]) : kind;
+  };
+
   return (
     <>
       {header}
 
-      {/* ITEM-140: the value case leads — what it cost, what it saved, what the
-          protections stopped. The operational numbers follow, below. */}
+      {/* ITEM-161: the value case, with a change against the previous period. */}
       <div className="
-        mt-6 grid grid-cols-2 gap-3
-        lg:grid-cols-3
+        mt-6 grid grid-cols-1 gap-3
+        sm:grid-cols-3
       "
       >
         <KpiCard
           label={t('spent')}
           icon="cost"
           value={money(summary.value.spent_usd)}
-          window={view.days}
-          delta={costDelta}
+          window={days}
+          delta={deltaOf(summary.value.spent_usd, previous?.value.spent_usd)}
           goodWhen="down"
         />
         <KpiCard
           label={t('saved')}
           icon="down"
           value={money(summary.value.saved_usd)}
-          window={view.days}
+          window={days}
+          delta={deltaOf(summary.value.saved_usd, previous?.value.saved_usd)}
+          goodWhen="up"
         />
         <KpiCard
           label={t('prevented')}
           icon="ok"
           value={money(summary.value.prevented_usd)}
-          window={view.days}
+          window={days}
+          delta={deltaOf(summary.value.prevented_usd, previous?.value.prevented_usd)}
+          goodWhen="up"
         />
       </div>
-
-      {/* Where each came from. Figures, not sentences. */}
-      <dl className="
-        mt-3 grid grid-cols-2 gap-x-6 gap-y-1 text-xs text-muted-foreground
-        sm:grid-cols-4
-      "
-      >
-        <div className="flex justify-between gap-2">
-          <dt>{t('by_router')}</dt>
-          <dd className="tabular-nums">{money(summary.value.saved_by.router)}</dd>
-        </div>
-        <div className="flex justify-between gap-2">
-          <dt>{t('by_fallback')}</dt>
-          <dd className="tabular-nums">{money(summary.value.saved_by.fallback)}</dd>
-        </div>
-        <div className="flex justify-between gap-2">
-          <dt>{t('by_cache')}</dt>
-          <dd className="tabular-nums">{money(summary.value.saved_by.cache)}</dd>
-        </div>
-        <div className="flex justify-between gap-2">
-          <dt>{t('by_prune')}</dt>
-          <dd className="tabular-nums">{money(summary.value.saved_by.prune)}</dd>
-        </div>
-        <div className="flex justify-between gap-2">
-          <dt>{t('by_budget')}</dt>
-          <dd className="tabular-nums">{money(summary.value.prevented_by.budget)}</dd>
-        </div>
-        <div className="flex justify-between gap-2">
-          <dt>{t('by_rate_limit')}</dt>
-          <dd className="tabular-nums">{money(summary.value.prevented_by.rate_limit)}</dd>
-        </div>
-        <div className="flex justify-between gap-2">
-          <dt>{t('by_downgrade')}</dt>
-          <dd className="tabular-nums">{money(summary.value.prevented_by.downgrade)}</dd>
-        </div>
-        <div className="flex justify-between gap-2">
-          <dt>{t('requests')}</dt>
-          <dd className="tabular-nums">{formatInt(summary.requests)}</dd>
-        </div>
-      </dl>
 
       <div className="
-        mt-4 grid grid-cols-2 gap-3
-        lg:grid-cols-3
+        mt-4 grid grid-cols-1 gap-4
+        lg:grid-cols-2
       "
       >
-        <KpiCard
-          label={t('error_rate')}
-          icon="warning"
-          value={errorRate == null ? '—' : `${errorRate.toFixed(1)}%`}
-          window={view.days}
-          tone={metricTone(errorRate == null ? null : errorRate / 100, THRESHOLDS.errorRate)}
-        />
-        <KpiCard
-          label={t('p95_ttft')}
-          icon="latency"
-          value={formatMs(summary.ttft_p95_ms)}
-          window={view.days}
-          delta={ttftDelta}
-          goodWhen="down"
-          tone={metricTone(summary.ttft_p95_ms, THRESHOLDS.ttftP95Ms)}
-        />
-        <KpiCard
-          label={t('avg_cost')}
-          icon="cost"
-          value={money(summary.avg_cost_usd)}
-          window={view.days}
-        />
+        <Card title={t('safety')} icon="ok">
+          {verdictRow(
+            t('budget'),
+            config && config.budget_limit_cents > 0
+              ? `${Math.round((config.current_spend_cents / config.budget_limit_cents) * 100)}%`
+              : '—',
+            config && config.budget_limit_cents > 0
+              ? `${money(centsToUsd(config.budget_limit_cents))} ${t('budget_limit')}`
+              : t('no_budget'),
+            budgetVerdict.tone,
+          )}
+          {verdictRow(
+            t('error_rate'),
+            errorRate == null ? '—' : `${errorRate.toFixed(1)}%`,
+            `${t('target_error')} · n = ${formatInt(summary.requests)}`,
+            errorVerdict.tone,
+          )}
+          {verdictRow(
+            t('p95_ttft'),
+            formatMs(summary.ttft_p95_ms),
+            t('target_ttft'),
+            latencyVerdict.tone,
+          )}
+        </Card>
+
+        <Card title={t('quality_title')} icon="quality">
+          {overall
+            ? (
+                <>
+                  {verdictRow(
+                    t('pass_rate'),
+                    passRate == null ? '—' : `${(passRate * 100).toFixed(1)}%`,
+                    `${t('target_pass')} · n = ${formatInt(overall.requests)}`,
+                    metricTone(passRate, THRESHOLDS.okRate),
+                  )}
+                  {verdictRow(
+                    t('fallbacks'),
+                    formatInt(overall.guard_fallback),
+                    t('fallbacks_basis'),
+                    overall.guard_fallback > 0 ? 'warn' : 'good',
+                  )}
+                </>
+              )
+            : <Empty label={t('no_data')} />}
+        </Card>
       </div>
 
-      {findings.length > 0 && (
-        <div className="mt-6">
-          <Card title={t('attention')} icon="warning">
-            <ul className="divide-y">
-              {findings.map(finding => (
-                <li key={finding.kind}>
-                  <Link
-                    href={finding.href}
-                    className="
-                      flex items-center justify-between gap-4 py-2 text-sm
-                      hover:text-primary
-                    "
-                  >
-                    <span className="flex items-center gap-2">
-                      <Icon
-                        name="warning"
-                        size={16}
-                        className={toneGlyphClass(finding.severity === 0 ? 'bad' : 'warn')}
-                      />
-                      {t(`attention_${finding.kind}`)}
-                    </span>
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {finding.amount > 0 ? money(finding.amount) : t('attention_now')}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </div>
-      )}
-
-      {/* ITEM-152: the chart style. One card, and the chart *type* answers to the
-          metric: a smooth area for a measure that is a quantity over time, stacked
-          columns where a measure has two parts. Previous-window comparison stays on
-          the area, as a dashed neutral line. */}
       <div className="mt-6">
-        <ChartCard
-          measure={t('usage_over_time')}
-          action={<MetricTabs {...view} labels={metricLabels} />}
-        >
-          {view.metric === 'cost' || view.metric === 'tokens'
-            ? (
-                <StackedBars
-                  labels={series.points.map(point => point.date)}
-                  values={series.points.map(point => (view.metric === 'tokens'
-                    ? [point.prompt_tokens, point.completion_tokens] as [number, number]
-                    : [Number(point.cost_usd), 0] as [number, number]))}
-                  palette={view.metric === 'tokens' ? 'tokens' : 'cost'}
-                  format={view.metric === 'tokens' ? formatInt : value => money(value)}
-                />
-              )
+        <Card title={t('next_title')} icon="warning">
+          {actions.length === 0
+            ? <Empty label={t('next_none')} />
             : (
-                <AreaChart
-                  labels={series.points.map(point => point.date)}
-                  values={chartSeries(series.points, view.metric).map(value => value ?? 0)}
-                  previous={view.compare && previousSeries
-                    ? chartSeries(previousSeries.points, view.metric).map(value => value ?? 0)
-                    : undefined}
-                  format={view.metric === 'ttft' ? formatMs : formatInt}
+                <ul className="divide-y">
+                  {actions.map(action => (
+                    <li
+                      key={action.kind}
+                      className="
+                        flex flex-wrap items-center justify-between gap-3 py-3
+                      "
+                    >
+                      <div>
+                        <div className="text-sm font-medium">
+                          {t(`decision_${action.kind}`)}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {evidence(action)}
+                        </div>
+                      </div>
+                      <Link
+                        href={action.href}
+                        className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                      >
+                        {t(`cta_${action.kind}`)}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+        </Card>
+      </div>
+
+      <div className="
+        mt-6 grid grid-cols-1 gap-4
+        lg:grid-cols-2
+      "
+      >
+        <Card title={t('money_goes')} icon="cost">
+          {drivers.length === 0
+            ? <Empty label={t('no_data')} />
+            : (
+                <ul className="space-y-3">
+                  {drivers.map(driver => (
+                    <li key={driver.model}>
+                      <div className="
+                        flex items-baseline justify-between gap-3 text-sm
+                      "
+                      >
+                        <span className="truncate">{driver.model}</span>
+                        <span className="flex items-center gap-3 tabular-nums">
+                          <span>{money(driver.costUsd)}</span>
+                          <span className="text-muted-foreground">
+                            {`${(driver.share * 100).toFixed(0)}%`}
+                          </span>
+                        </span>
+                      </div>
+                      <ShareBar share={driver.share * 100} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+        </Card>
+
+        <Card title={t('spent_vs_saved')} icon="activity">
+          {!spentSaved
+            ? <Empty label={t('no_data')} />
+            : (
+                <SpentSavedChart
+                  labels={spentSaved.labels}
+                  spent={spentSaved.spent}
+                  saved={spentSaved.saved}
+                  spentLabel={t('spent')}
+                  savedLabel={t('saved')}
                 />
               )}
-        </ChartCard>
+        </Card>
+      </div>
+
+      <div className="mt-6">
+        <Card title={t('changes_title')} icon="layers">
+          {feed.length === 0
+            ? <Empty label={t('no_changes')} />
+            : (
+                <ul className="divide-y">
+                  {feed.map(entry => (
+                    <li
+                      key={`${entry.at}-${entry.kind}-${entry.tenant_id}-${entry.model ?? ''}-${entry.setting ?? ''}-${JSON.stringify(entry.detail)}`}
+                      className="
+                        flex flex-wrap items-baseline justify-between gap-3 py-2
+                        text-sm
+                      "
+                    >
+                      <span>
+                        {kindLabel(entry.kind)}
+                        {' · '}
+                        <span className="
+                          font-mono text-xs text-muted-foreground
+                        "
+                        >
+                          {summarizeTimelineEntry(entry)}
+                        </span>
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        <span title={entry.at}>{dateTime(entry.at)}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+        </Card>
       </div>
     </>
   );
 }
+
+export const dynamic = 'force-dynamic';

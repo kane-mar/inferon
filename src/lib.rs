@@ -259,6 +259,7 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/v1/dashboard/api/operator/by-prompt", get(dashboard::operator_by_prompt))
         .route("/v1/dashboard/api/operator/alerts", get(dashboard::operator_alerts))
         .route("/v1/dashboard/api/operator/guard", get(dashboard::operator_guard))
+        .route("/v1/dashboard/api/changes", get(dashboard::tenant_changes))
         .route(
             "/v1/dashboard/api/operator/incidents",
             get(dashboard::operator_incidents),
