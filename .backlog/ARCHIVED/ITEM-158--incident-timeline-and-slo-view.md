@@ -40,3 +40,14 @@ budget to judge a day against.
 - **UI**: operator console gains a **Provider circuit breakers** card, an **SLO and error budget** table (stated basis, verdict per workspace) and an **Incident timeline** table; `libs/timeline.ts` produces the one-line detail reading (tested).
 - **Tests**: 8 pure incidents tests + 5 `summarizeTimelineEntry` tests. Rust 638 tests, clippy clean; web tsc/eslint/i18n/knip clean, build green.
 - **Not verified live**: no Docker/Postgres locally (see ITEM-156).
+
+---
+
+## Live verification (2026-12-29, v0.1.3 deployed; v0.1.4 brand rename)
+
+- Tag `v0.1.3` CI deploy: success. Host containers rebuilt and healthy (proxy/web/caddy up, postgres/redis healthy).
+- Migrations applied on the durable host: `alert_webhooks`, `alert_deliveries`, `provider_breakers` present (`to_regclass` non-null).
+- Operator endpoints 200 with the operator key: `/v1/dashboard/api/operator/breakers`, `/incidents?days=7`, `/slo?days=7` (expected keys).
+- Signed-webhook API round trip with a minted session cookie: `GET /v1/dashboard/api/webhooks` 200 (`families` = spend, waste, errors, latency, providers), `POST` http URL → 400 `invalid_url`, `POST` https URL → 200 with `id` + one-time `secret`, `POST /:id/remove` → 200, list back to 0.
+- Dashboard pages `/dashboard/operator`, `/dashboard/settings` (en + fr) 200; landing/healthz/web health 200; `/v1/models` and a real 1-token completion through the gateway 200.
+- Before the tag, the two rotated Actions secrets (`SESSION_SECRET`, `OPERATOR_API_KEY`) were updated from the handout after verifying they hash-match the host, closing ITEM-155's "next tag would put the leaked values back" trap.

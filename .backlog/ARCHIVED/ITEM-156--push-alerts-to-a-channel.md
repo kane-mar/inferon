@@ -47,3 +47,14 @@ channels, SMS/voice.
 - **Tests**: 12 pure webhooks tests (families, URL validation, HMAC worked example, payload evidence/stability, window per class, backoff, 2xx/retry/failed classification, secret shape, families normalising) + `alerts::threshold_for`. Rust 638 tests, clippy clean; web tsc/eslint/i18n/knip clean, `next build --webpack` green.
 - **Deviation**: families are the five signal families the alert lifecycle actually produces (`spend`, `waste`, `errors`, `latency`, `providers`). Budget-refusal/downgrade and rate-limit-rejection counts are recorded on traces (`prevented_kind`), not as alert episodes, so they are not webhook families yet.
 - **Not verified live**: this machine has no Docker/Postgres; the migration and SQL follow the idempotent style of the rest of `db/init`, and the HTTP paths are covered by pure logic + handler code review, not an integration run.
+
+---
+
+## Live verification (2026-12-29, v0.1.3 deployed; v0.1.4 brand rename)
+
+- Tag `v0.1.3` CI deploy: success. Host containers rebuilt and healthy (proxy/web/caddy up, postgres/redis healthy).
+- Migrations applied on the durable host: `alert_webhooks`, `alert_deliveries`, `provider_breakers` present (`to_regclass` non-null).
+- Operator endpoints 200 with the operator key: `/v1/dashboard/api/operator/breakers`, `/incidents?days=7`, `/slo?days=7` (expected keys).
+- Signed-webhook API round trip with a minted session cookie: `GET /v1/dashboard/api/webhooks` 200 (`families` = spend, waste, errors, latency, providers), `POST` http URL → 400 `invalid_url`, `POST` https URL → 200 with `id` + one-time `secret`, `POST /:id/remove` → 200, list back to 0.
+- Dashboard pages `/dashboard/operator`, `/dashboard/settings` (en + fr) 200; landing/healthz/web health 200; `/v1/models` and a real 1-token completion through the gateway 200.
+- Before the tag, the two rotated Actions secrets (`SESSION_SECRET`, `OPERATOR_API_KEY`) were updated from the handout after verifying they hash-match the host, closing ITEM-155's "next tag would put the leaked values back" trap.

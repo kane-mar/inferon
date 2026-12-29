@@ -44,3 +44,14 @@ automatic changes to which models a workspace may use.
 - **Operators**: `GET /v1/dashboard/api/operator/breakers`, `POST /v1/dashboard/api/operator/breakers/:provider_id` (`trip` / `clear` / `freeze` / `unfreeze`, audited, hot-path invalidated). `BreakersPanel` on the operator console; tenant providers list carries the breaker state and `ProvidersPanel` shows a chip when not healthy.
 - **Tests**: 10 pure breaker tests (transitions, cooldown, probe interval, frozen, manual actions, registry) + a route/hot-path test that a tripped provider is skipped and all-tripped refuses typed. Rust 638 tests, clippy clean; web tsc/eslint/i18n/knip clean, build green.
 - **Not verified live**: no Docker/Postgres locally (see ITEM-156).
+
+---
+
+## Live verification (2026-12-29, v0.1.3 deployed; v0.1.4 brand rename)
+
+- Tag `v0.1.3` CI deploy: success. Host containers rebuilt and healthy (proxy/web/caddy up, postgres/redis healthy).
+- Migrations applied on the durable host: `alert_webhooks`, `alert_deliveries`, `provider_breakers` present (`to_regclass` non-null).
+- Operator endpoints 200 with the operator key: `/v1/dashboard/api/operator/breakers`, `/incidents?days=7`, `/slo?days=7` (expected keys).
+- Signed-webhook API round trip with a minted session cookie: `GET /v1/dashboard/api/webhooks` 200 (`families` = spend, waste, errors, latency, providers), `POST` http URL → 400 `invalid_url`, `POST` https URL → 200 with `id` + one-time `secret`, `POST /:id/remove` → 200, list back to 0.
+- Dashboard pages `/dashboard/operator`, `/dashboard/settings` (en + fr) 200; landing/healthz/web health 200; `/v1/models` and a real 1-token completion through the gateway 200.
+- Before the tag, the two rotated Actions secrets (`SESSION_SECRET`, `OPERATOR_API_KEY`) were updated from the handout after verifying they hash-match the host, closing ITEM-155's "next tag would put the leaked values back" trap.
