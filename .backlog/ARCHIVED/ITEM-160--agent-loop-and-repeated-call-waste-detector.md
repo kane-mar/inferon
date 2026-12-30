@@ -39,7 +39,7 @@ audit finding), inspecting orchestration outside Inferon.
 
 ## Delivered (2026-12-30)
 
-- **Pure classifier** (`src/repeats.rs`, 16 tests): traces are grouped by key and prompt
+- **Pure classifier** (`src/repeats.rs`, 17 tests): traces are grouped by key and prompt
   identity — `(system_prompt_hash, payload_hash)` when payload capture was on, or
   `(system_prompt_hash, prompt_tokens, completion_tokens)` without capture; a trace with
   no identity is ignored. Within each fixed-start window (default 300 s) the first call is
@@ -62,5 +62,37 @@ audit finding), inspecting orchestration outside Inferon.
   Repeated calls` edits the workspace window and loop threshold (owners only, server
   clamped values written back). EN/FR copy; the cost-audit guide now documents seven
   findings.
-- **Gates**: Rust 668 tests + clippy clean; web tsc / eslint / i18n-check / knip / 232 unit
+- **Gates**: Rust 669 tests + clippy clean; web tsc / eslint / i18n-check / knip / 232 unit
   tests / `next build --webpack` green; `check-guides.py` ok.
+
+
+---
+
+## Live verification (2026-12-30, v0.1.10 → v0.1.11)
+
+- Tag `v0.1.10` (efeddf1) CI checks and deploy succeeded. On the durable host the
+  `repeat_settings` table existed with defaults 300 s / 5 calls. `GET
+  /v1/dashboard/api/repeats?days=7` returned 200: 10 repeated prompts, 13 repeat
+  calls, 0 loops, `wasted_usd` `0.034428`; top prompt 3 calls / 2 repeats /
+  `duplicate` / `$0.005285` with key and sample trace ids present. The Bill page
+  (200) and the public audit page rendered finding 7 ("Repeated calls",
+  "Repeated prompts", "Repeat calls", "Shape", "Wasted"); `/dashboard/routing`
+  rendered the settings card ("Window (seconds)", "Loop threshold (calls)",
+  "Conservative defaults: 300 seconds, 5 calls"). `POST
+  /v1/dashboard/api/repeats/settings` clamped 0/1 to 10/2 and wrote a
+  `repeat_settings` entry in `config_audit`.
+- **Live defect found and fixed in v0.1.11** (13ea3fc): the `repeat_settings`
+  columns were `INTEGER` while the Rust policy reads `i64`, so once a workspace
+  had a saved row, `GET settings` and the public audit report failed with
+  `mismatched types; Rust type i64 (as SQL type INT8) is not compatible with SQL
+  type INT4`. Migration 061 now declares BIGINT and idempotently ALTERs an
+  already-created table, guarded by a test. After the ALTER the old proxy's
+  cached prepared plans still failed (`cached plan must not change result type`)
+  until it was restarted.
+- **v0.1.11** (13ea3fc) CI checks and deploy succeeded. Post-deploy on the host:
+  schema `window_seconds:bigint`, `loop_threshold:bigint`; settings row restored
+  to 300/5 and `GET settings` 200; `GET repeats` 200 with the same finding (10
+  prompts, 13 repeat calls, `0.034428`); Bill page 200 with the finding; public
+  audit share JSON 200 with `repeats` (top `api_key_id` and `sample_trace_id`
+  null) and after revoke 404. The two `repeat_settings` audit entries record
+  the clamp and the restore.
