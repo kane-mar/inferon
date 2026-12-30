@@ -121,3 +121,5 @@ holdout arm is sent unpruned, so duplicate-turn findings persist while pruning i
     group" → `/dashboard/payloads#pruning` ("Open pruning result").
 - Payloads page cards gained anchors `#lint` and `#pruning`. 16 decision tests; gates:
   tsc/eslint/i18n/knip clean, 227 unit tests, build green.
+
+Live verification of refinement 2 (2026-12-30, v0.1.7 deployed): live `/v1/dashboard/api/payloads?days=7` shows `by_kind` boilerplate 503, oversized_schema 503, repeated_system_prompt 482, duplicate_turns 327 and `prune.enabled=true, drop_duplicate_turns=true`. The rendered `/dashboard` 200 now shows "Payloads are wasting tokens → Shorten the system prompt in your requests → $1.20 payload waste · 741 findings → Open payload lint", linking to `/dashboard/payloads#lint` (not `/dashboard/routing#prune`), and the locale copy carries "Pruning already drops these; check the comparison group" / "Enable pruning to drop the duplicate turns" for the duplicate-turn branches. Both `#lint` and `#pruning` anchors are present on `/dashboard/payloads`. No `/dashboard/payloads#pruning` link is emitted while pruning is on.
