@@ -207,6 +207,60 @@ describe('nextActions', () => {
     });
   });
 
+  it('boilerplate and oversized-schema lint are prompt-side fixes on the payload lint', () => {
+    const lint = (byKind: Record<string, number>) => nextActions({
+      summary: summary(),
+      payloads: {
+        lint: { preflight: { findings: 5, wasted_usd: '3', by_kind: byKind } } as never,
+      },
+    }).find(a => a.kind === 'lint');
+
+    expect(lint({ boilerplate: 5 })).toMatchObject({
+      href: '/dashboard/payloads#lint',
+      cause: 'boilerplate',
+    });
+    expect(lint({ oversized_schema: 5 })).toMatchObject({
+      href: '/dashboard/payloads#lint',
+      cause: 'oversized_schema',
+    });
+  });
+
+  it('duplicate turns with pruning already on point at the pruning result, not a toggle', () => {
+    const lint = nextActions({
+      summary: summary(),
+      config: {
+        budget_limit_cents: 0,
+        current_spend_cents: 0,
+        prune: { enabled: true, drop_duplicate_turns: true },
+      },
+      payloads: {
+        lint: { preflight: { findings: 4, wasted_usd: '2', by_kind: { duplicate_turns: 4 } } } as never,
+      },
+    }).find(a => a.kind === 'lint');
+
+    expect(lint).toMatchObject({
+      href: '/dashboard/payloads#pruning',
+      cause: 'duplicate_turns_pruned',
+    });
+
+    const off = nextActions({
+      summary: summary(),
+      config: {
+        budget_limit_cents: 0,
+        current_spend_cents: 0,
+        prune: { enabled: false, drop_duplicate_turns: true },
+      },
+      payloads: {
+        lint: { preflight: { findings: 4, wasted_usd: '2', by_kind: { duplicate_turns: 4 } } } as never,
+      },
+    }).find(a => a.kind === 'lint');
+
+    expect(off).toMatchObject({
+      href: '/dashboard/routing#prune',
+      cause: 'duplicate_turns',
+    });
+  });
+
   it('a budget at 85% is an action showing what is left, linked to the controls', () => {
     const actions = nextActions({
       summary: summary(),

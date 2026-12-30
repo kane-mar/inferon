@@ -230,11 +230,14 @@
     "advice_waste_tier_pair": "Ajoutez un partenaire moins cher comme paire de paliers",
     "advice_waste_cache_miss": "Gardez le prompt système stable pour qu’il soit mis en cache",
     "advice_lint_duplicate_turns": "Activez l’élagage pour supprimer les tours en double",
-    "advice_lint_oversized_schema": "Réduisez le schéma ; l’élagage supprime les tours en double",
-    "advice_lint_boilerplate": "Réduisez le texte répété ; l’élagage supprime les doublons",
+    "advice_lint_oversized_schema": "Réduisez le schéma d’outils dans vos requêtes",
+    "advice_lint_boilerplate": "Raccourcissez le prompt système dans vos requêtes",
     "advice_lint_repeated_system_prompt": "Gardez le prompt système stable pour qu’il soit mis en cache",
     "cta_waste_cache_miss": "Ouvrir le tableau des prompts",
-    "cta_lint_repeated_system_prompt": "Ouvrir le tableau des prompts"
+    "cta_lint_repeated_system_prompt": "Ouvrir le tableau des prompts",
+    "advice_lint_duplicate_turns_pruned": "L’élagage les supprime déjà ; consultez le groupe de comparaison",
+    "cta_lint_payloads": "Ouvrir le lint des payloads",
+    "cta_lint_pruned": "Ouvrir le résultat de l’élagage"
   },
   "KeysPage": {
     "label_field": "Libellé",

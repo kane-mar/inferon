@@ -96,3 +96,28 @@ $0.97 payload waste · 621 findings → Open pruning" (`/dashboard/routing#prune
 keys" (`/dashboard/settings#keys`). Target anchors present: `#chain`, `#tier-pairs`,
 `#prune`, `#controls` on Routing; `#by-provider`, `#by-prompt` on the Bill; `#keys`
 on Settings; `provider-<id>` rows on Providers.
+
+---
+
+## Refinement 2 (2026-12-30, PO feedback: lint advice said "trim … pruning drops duplicate turns" while pruning was already on)
+
+The payload-lint advice mis-attributed the fix. What the four lint rules actually are
+(`src/preflight.rs`): `boilerplate` = system prompt over 8,000 chars; `oversized_schema`
+= tools/functions over 8,000 bytes; `duplicate_turns` = repeated messages (the only one
+pruning removes, with `drop_duplicate_turns`); `repeated_system_prompt` = same prompt
+within 10 min with no cache. The lint inspects the payload **before** pruning and the
+holdout arm is sent unpruned, so duplicate-turn findings persist while pruning is on.
+
+- `nextActions` now takes the workspace's prune policy into account (`config.prune`) and
+  maps the dominant rule to the real next step:
+  - `boilerplate` → "Shorten the system prompt in your requests" → `/dashboard/payloads#lint`
+    ("Open payload lint"; the card shows the per-kind breakdown and the guide link).
+  - `oversized_schema` → "Trim the tool schema in your requests" → `/dashboard/payloads#lint`.
+  - `repeated_system_prompt` → "Keep the system prompt stable so it caches" →
+    `/dashboard/spend#by-prompt`.
+  - `duplicate_turns`, pruning **off** → "Enable pruning to drop the duplicate turns" →
+    `/dashboard/routing#prune`.
+  - `duplicate_turns`, pruning **on** → "Pruning already drops these; check the comparison
+    group" → `/dashboard/payloads#pruning` ("Open pruning result").
+- Payloads page cards gained anchors `#lint` and `#pruning`. 16 decision tests; gates:
+  tsc/eslint/i18n/knip clean, 227 unit tests, build green.

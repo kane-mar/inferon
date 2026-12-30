@@ -55,12 +55,14 @@ const FEED_LIMIT = 8;
 type AdviceKey
   = | 'advice_errors' | 'advice_latency' | 'advice_breaker' | 'advice_budget' | 'advice_keys'
     | 'advice_waste_tier_pair' | 'advice_waste_cache_miss'
-    | 'advice_lint_duplicate_turns' | 'advice_lint_oversized_schema'
-    | 'advice_lint_boilerplate' | 'advice_lint_repeated_system_prompt';
+    | 'advice_lint_duplicate_turns' | 'advice_lint_duplicate_turns_pruned'
+    | 'advice_lint_oversized_schema' | 'advice_lint_boilerplate'
+    | 'advice_lint_repeated_system_prompt';
 
 type CtaKey
   = | 'cta_errors' | 'cta_latency' | 'cta_breaker' | 'cta_budget' | 'cta_keys'
-    | 'cta_waste' | 'cta_waste_cache_miss' | 'cta_lint' | 'cta_lint_repeated_system_prompt';
+    | 'cta_waste' | 'cta_waste_cache_miss' | 'cta_lint' | 'cta_lint_pruned'
+    | 'cta_lint_payloads' | 'cta_lint_repeated_system_prompt';
 
 /** What to do about one action: the instruction, not just the destination. */
 const adviceKey = (action: NextAction): AdviceKey => {
@@ -87,8 +89,12 @@ const adviceKey = (action: NextAction): AdviceKey => {
           return 'advice_lint_oversized_schema';
         case 'boilerplate':
           return 'advice_lint_boilerplate';
-        default:
+        case 'duplicate_turns_pruned':
+          return 'advice_lint_duplicate_turns_pruned';
+        case 'duplicate_turns':
           return 'advice_lint_duplicate_turns';
+        default:
+          return 'advice_lint_boilerplate';
       }
   }
 };
@@ -109,7 +115,16 @@ const ctaKey = (action: NextAction): CtaKey => {
     case 'waste':
       return action.cause === 'cache_miss_system_prompt' ? 'cta_waste_cache_miss' : 'cta_waste';
     case 'lint':
-      return action.cause === 'repeated_system_prompt' ? 'cta_lint_repeated_system_prompt' : 'cta_lint';
+      switch (action.cause) {
+        case 'repeated_system_prompt':
+          return 'cta_lint_repeated_system_prompt';
+        case 'duplicate_turns':
+          return 'cta_lint';
+        case 'duplicate_turns_pruned':
+          return 'cta_lint_pruned';
+        default:
+          return 'cta_lint_payloads';
+      }
   }
 };
 

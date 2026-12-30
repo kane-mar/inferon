@@ -230,11 +230,14 @@
     "advice_waste_tier_pair": "Add a cheaper partner as a tier pair",
     "advice_waste_cache_miss": "Keep the system prompt stable so it caches",
     "advice_lint_duplicate_turns": "Enable pruning to drop the duplicate turns",
-    "advice_lint_oversized_schema": "Trim the schema; pruning can drop duplicate turns",
-    "advice_lint_boilerplate": "Trim the repeated text; pruning drops duplicate turns",
+    "advice_lint_oversized_schema": "Trim the tool schema in your requests",
+    "advice_lint_boilerplate": "Shorten the system prompt in your requests",
     "advice_lint_repeated_system_prompt": "Keep the system prompt stable so it caches",
     "cta_waste_cache_miss": "Open prompt table",
-    "cta_lint_repeated_system_prompt": "Open prompt table"
+    "cta_lint_repeated_system_prompt": "Open prompt table",
+    "advice_lint_duplicate_turns_pruned": "Pruning already drops these; check the comparison group",
+    "cta_lint_payloads": "Open payload lint",
+    "cta_lint_pruned": "Open pruning result"
   },
   "KeysPage": {
     "label_field": "Label",

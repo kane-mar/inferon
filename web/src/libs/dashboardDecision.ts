@@ -9,7 +9,7 @@
  * screen needs: the safety verdicts and the ranked "Do this next" actions.
  */
 
-import type { ModelRow, PayloadsReport, ProvidersResponse, Summary, TenantConfig, Waste, WasteFlag } from './InferonApi';
+import type { ModelRow, PayloadsReport, ProvidersResponse, PrunePolicy, Summary, TenantConfig, Waste, WasteFlag } from './InferonApi';
 import type { Tone } from './reportTone';
 import { metricTone, THRESHOLDS } from './reportTone';
 
@@ -43,11 +43,16 @@ export type NextAction = {
   cause?: string;
 };
 
+export type DecisionConfig = Pick<TenantConfig, 'budget_limit_cents' | 'current_spend_cents'> & {
+  /** The pruning policy in force; pruned duplicate turns are not actionable. */
+  prune?: Pick<PrunePolicy, 'enabled' | 'drop_duplicate_turns'> | null;
+};
+
 export type DecisionInput = {
   summary: Resolution;
   waste?: Waste | null;
   payloads?: Pick<PayloadsReport, 'lint'> | null;
-  config?: Pick<TenantConfig, 'budget_limit_cents' | 'current_spend_cents'> | null;
+  config?: DecisionConfig | null;
   keys?: {
     keys: { revoked: boolean; spend_limit_cents: number; rpm_limit?: number; tpm_limit?: number }[];
   } | null;
@@ -68,7 +73,7 @@ const budgetTone = (config: DecisionInput['config']): VerdictTone => {
 /** The three safety checks of the verdict strip. */
 export function safetyVerdicts(input: {
   summary: Resolution;
-  config?: DecisionInput['config'];
+  config?: DecisionConfig | null;
 }): [SafetyVerdict, SafetyVerdict, SafetyVerdict] {
   const rate = input.summary.requests > 0
     ? input.summary.errors / input.summary.requests
@@ -87,6 +92,32 @@ function dominantWaste(rows: [string, WasteFlag][]): string | undefined {
   return rows
     .slice()
     .sort((a, b) => Number(b[1].savings_est_usd) - Number(a[1].savings_est_usd))[0]?.[0];
+}
+
+/**
+ * Where a payload-lint finding is actually fixed. Only duplicate turns are a
+ * pruning control: boilerplate (system prompt over 8k chars) and an oversized
+ * tool schema are the caller's own request to trim, and a repeated system
+ * prompt is a caching problem. Duplicate-turn findings survive pruning because
+ * the lint inspects the payload before pruning and the holdout is sent unpruned.
+ */
+function lintTarget(
+  dominant: string | undefined,
+  pruningOn: boolean,
+): { href: string; cause?: string } {
+  switch (dominant) {
+    case 'repeated_system_prompt':
+      return { href: '/dashboard/spend#by-prompt', cause: dominant };
+    case 'duplicate_turns':
+      return pruningOn
+        ? { href: '/dashboard/payloads#pruning', cause: 'duplicate_turns_pruned' }
+        : { href: '/dashboard/routing#prune', cause: dominant };
+    case 'boilerplate':
+    case 'oversized_schema':
+      return { href: '/dashboard/payloads#lint', cause: dominant };
+    default:
+      return { href: '/dashboard/payloads#lint' };
+  }
 }
 
 /** The lint rule that fired most often. */
@@ -169,14 +200,17 @@ export function nextActions(input: DecisionInput): NextAction[] {
   const linted = Number(preflight?.wasted_usd ?? 0);
   if (preflight && preflight.findings > 0 && linted > 0) {
     const dominant = dominantLint(preflight.by_kind);
-    const promptFix = dominant === 'repeated_system_prompt';
+    const pruningOn
+      = input.config?.prune?.enabled === true
+        && input.config.prune.drop_duplicate_turns === true;
+    const target = lintTarget(dominant, pruningOn);
     actions.push({
       kind: 'lint',
       severity: 1,
       amount: linted,
       count: preflight.findings,
-      href: promptFix ? '/dashboard/spend#by-prompt' : '/dashboard/routing#prune',
-      ...(dominant ? { cause: dominant } : {}),
+      href: target.href,
+      ...(target.cause ? { cause: target.cause } : {}),
     });
   }
 

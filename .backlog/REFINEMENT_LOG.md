@@ -1,5 +1,14 @@
 # Refinement Log
 
+## 2026-12-30 — ITEM-161 refined again: lint advice names the real fix per rule
+
+"Payloads are wasting tokens → Trim the repeated text; pruning drops duplicate turns" was
+wrong while pruning was already on, and pruning does not trim boilerplate or schemas at
+all. The advice now follows the dominant lint rule and the prune policy: boilerplate →
+shorten the system prompt; oversized_schema → trim the tool schema; repeated_system_prompt
+→ prompt caching; duplicate_turns → enable pruning, or, if already on, point at the
+pruning comparison group (the lint runs pre-prune and the holdout is unpruned).
+
 ## 2026-12-29 — ITEM-161 refined on PO feedback: actions say what to do and deep-link the control
 
 An action named the step but not the next one ("p95 TTFT is over target → Open

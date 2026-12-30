@@ -132,6 +132,7 @@ export default async function PayloadsPage(props: {
 
         {/* The lint */}
         <Card
+          id="lint"
           title={t('lint')}
           action={<DocsLink guide="config/09-payloads-retention-pii" label={t('docs')} />}
           icon="lint"
@@ -177,6 +178,7 @@ export default async function PayloadsPage(props: {
 
         {/* Pruning */}
         <Card
+          id="pruning"
           title={t('pruning')}
           action={<DocsLink guide="config/08-pruning-and-comparison" label={t('docs')} />}
           icon="prune"
