@@ -9,7 +9,7 @@
  * screen needs: the safety verdicts and the ranked "Do this next" actions.
  */
 
-import type { ModelRow, PayloadsReport, ProvidersResponse, Summary, TenantConfig, Waste } from './InferonApi';
+import type { ModelRow, PayloadsReport, ProvidersResponse, Summary, TenantConfig, Waste, WasteFlag } from './InferonApi';
 import type { Tone } from './reportTone';
 import { metricTone, THRESHOLDS } from './reportTone';
 
@@ -34,8 +34,13 @@ export type NextAction = {
   amount: number;
   /** Evidence count (affected requests, keys, providers). */
   count: number;
-  /** The control that fixes it. */
+  /** The control that fixes it, deep-linked to the exact card or row. */
   href: string;
+  /**
+   * What the advice line depends on: the dominant waste kind, the dominant lint
+   * rule, or the tripped provider's id. Absent when the kind alone is enough.
+   */
+  cause?: string;
 };
 
 export type DecisionInput = {
@@ -77,6 +82,19 @@ export function safetyVerdicts(input: {
 
 const KIND_ORDER: ActionKind[] = ['errors', 'latency', 'breaker', 'budget', 'waste', 'lint', 'keys'];
 
+/** The waste kind with the largest recoverable amount. */
+function dominantWaste(rows: [string, WasteFlag][]): string | undefined {
+  return rows
+    .slice()
+    .sort((a, b) => Number(b[1].savings_est_usd) - Number(a[1].savings_est_usd))[0]?.[0];
+}
+
+/** The lint rule that fired most often. */
+function dominantLint(byKind: Record<string, number>): string | undefined {
+  return Object.entries(byKind)
+    .sort((a, b) => b[1] - a[1])[0]?.[0];
+}
+
 /** Ranked "Do this next" actions: failures before money before hygiene, priced first. */
 export function nextActions(input: DecisionInput): NextAction[] {
   const actions: NextAction[] = [];
@@ -90,7 +108,8 @@ export function nextActions(input: DecisionInput): NextAction[] {
       severity: 0,
       amount: 0,
       count: input.summary.errors,
-      href: '/dashboard/routing',
+      // The control: the fallback chain that keeps a failing provider off the client.
+      href: '/dashboard/routing#chain',
     });
   }
   if (metricTone(input.summary.ttft_p95_ms, THRESHOLDS.ttftP95Ms) === 'bad') {
@@ -99,20 +118,22 @@ export function nextActions(input: DecisionInput): NextAction[] {
       severity: 0,
       amount: 0,
       count: input.summary.requests,
-      href: '/dashboard/routing',
+      // Start where the slow provider is named; the control is a tier pair/faster route.
+      href: '/dashboard/spend#by-provider',
     });
   }
 
-  const tripped = (input.providers?.providers ?? []).filter(
-    provider => provider.breaker && provider.breaker.state !== 'healthy',
-  ).length;
-  if (tripped > 0) {
+  const tripped = (input.providers?.providers ?? [])
+    .filter(provider => provider.breaker && provider.breaker.state !== 'healthy');
+  if (tripped.length > 0) {
+    const first = tripped[0];
     actions.push({
       kind: 'breaker',
       severity: 0,
       amount: 0,
-      count: tripped,
-      href: '/dashboard/providers',
+      count: tripped.length,
+      href: first?.id ? `/dashboard/providers#provider-${first.id}` : '/dashboard/providers',
+      ...(first?.id ? { cause: first.id } : {}),
     });
   }
 
@@ -124,31 +145,38 @@ export function nextActions(input: DecisionInput): NextAction[] {
       severity: 0,
       amount: (config.budget_limit_cents - config.current_spend_cents) / 100,
       count: 0,
-      href: '/dashboard/routing',
+      // The controls card holds the budget and the cheap fallback model.
+      href: '/dashboard/routing#controls',
     });
   }
 
-  const wasteRows = Object.values(input.waste ?? {});
-  const recoverable = wasteRows.reduce((total, row) => total + Number(row.savings_est_usd), 0);
+  const wasteRows = Object.entries(input.waste ?? {});
+  const recoverable = wasteRows.reduce((total, [, row]) => total + Number(row.savings_est_usd), 0);
   if (recoverable > 0) {
+    const dominant = dominantWaste(wasteRows);
+    const promptFix = dominant === 'cache_miss_system_prompt';
     actions.push({
       kind: 'waste',
       severity: 1,
       amount: recoverable,
-      count: wasteRows.reduce((total, row) => total + row.requests, 0),
-      href: '/dashboard/routing',
+      count: wasteRows.reduce((total, [, row]) => total + row.requests, 0),
+      href: promptFix ? '/dashboard/spend#by-prompt' : '/dashboard/routing#tier-pairs',
+      ...(dominant ? { cause: dominant } : {}),
     });
   }
 
   const preflight = input.payloads?.lint.preflight;
   const linted = Number(preflight?.wasted_usd ?? 0);
   if (preflight && preflight.findings > 0 && linted > 0) {
+    const dominant = dominantLint(preflight.by_kind);
+    const promptFix = dominant === 'repeated_system_prompt';
     actions.push({
       kind: 'lint',
       severity: 1,
       amount: linted,
       count: preflight.findings,
-      href: '/dashboard/payloads',
+      href: promptFix ? '/dashboard/spend#by-prompt' : '/dashboard/routing#prune',
+      ...(dominant ? { cause: dominant } : {}),
     });
   }
 
@@ -165,7 +193,7 @@ export function nextActions(input: DecisionInput): NextAction[] {
       severity: 2,
       amount: 0,
       count: unlimited,
-      href: '/dashboard/settings',
+      href: '/dashboard/settings#keys',
     });
   }
 

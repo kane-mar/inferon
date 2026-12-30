@@ -109,15 +109,15 @@ describe('nextActions', () => {
     expect(actions[0]).toMatchObject({
       kind: 'errors',
       severity: 0,
-      href: '/dashboard/routing',
+      href: '/dashboard/routing#chain',
     });
   });
 
-  it('a slow p95 is an action linked to routing', () => {
+  it('a slow p95 names the slow provider table', () => {
     const actions = nextActions({ summary: summary({ ttft_p95_ms: 4_000 }) });
 
     expect(actions.map(a => a.kind)).toContain('latency');
-    expect(actions.find(a => a.kind === 'latency')?.href).toBe('/dashboard/routing');
+    expect(actions.find(a => a.kind === 'latency')?.href).toBe('/dashboard/spend#by-provider');
   });
 
   it('a tripped or half-open provider is an action linked to providers', () => {
@@ -137,28 +137,74 @@ describe('nextActions', () => {
       severity: 0,
       amount: 0,
       count: 1,
-      href: '/dashboard/providers',
+      href: '/dashboard/providers#provider-p1',
+      cause: 'p1',
     }]);
   });
 
-  it('priced waste and lint findings carry their dollar figures', () => {
+  it('priced waste and lint findings carry their dollar figures and the control they fix', () => {
     const actions = nextActions({
       summary: summary(),
       waste: {
         over_provisioned: { requests: 4, spend_usd: '3', savings_est_usd: '2.50' },
-        uncached_repeat: { requests: 2, spend_usd: '1', savings_est_usd: '0.50' },
+        cache_miss_system_prompt: { requests: 2, spend_usd: '1', savings_est_usd: '0.50' },
       },
       payloads: {
         lint: {
-          preflight: { findings: 3, wasted_usd: '5' },
+          preflight: { findings: 3, wasted_usd: '5', by_kind: { duplicate_turns: 3 } },
         } as never,
       },
     });
     const byKind = Object.fromEntries(actions.map(a => [a.kind, a]));
 
-    expect(byKind.lint).toMatchObject({ severity: 1, amount: 5, count: 3, href: '/dashboard/payloads' });
-    expect(byKind.waste).toMatchObject({ severity: 1, amount: 3, count: 6, href: '/dashboard/routing' });
+    expect(byKind.lint).toMatchObject({
+      severity: 1,
+      amount: 5,
+      count: 3,
+      href: '/dashboard/routing#prune',
+      cause: 'duplicate_turns',
+    });
+    expect(byKind.waste).toMatchObject({
+      severity: 1,
+      amount: 3,
+      count: 6,
+      href: '/dashboard/routing#tier-pairs',
+      cause: 'over_provisioned',
+    });
     expect(actions.findIndex(a => a.kind === 'lint')).toBeLessThan(actions.findIndex(a => a.kind === 'waste'));
+  });
+
+  it('a cache-miss waste and a repeated system prompt point at the prompt table', () => {
+    const waste = nextActions({
+      summary: summary(),
+      waste: {
+        over_provisioned: { requests: 1, spend_usd: '0.1', savings_est_usd: '0.10' },
+        cache_miss_system_prompt: { requests: 9, spend_usd: '4', savings_est_usd: '4.00' },
+      },
+    }).find(a => a.kind === 'waste');
+
+    expect(waste).toMatchObject({
+      href: '/dashboard/spend#by-prompt',
+      cause: 'cache_miss_system_prompt',
+    });
+
+    const lint = nextActions({
+      summary: summary(),
+      payloads: {
+        lint: {
+          preflight: {
+            findings: 4,
+            wasted_usd: '2',
+            by_kind: { repeated_system_prompt: 4, boilerplate: 1 },
+          },
+        } as never,
+      },
+    }).find(a => a.kind === 'lint');
+
+    expect(lint).toMatchObject({
+      href: '/dashboard/spend#by-prompt',
+      cause: 'repeated_system_prompt',
+    });
   });
 
   it('a budget at 85% is an action showing what is left, linked to the controls', () => {
@@ -172,7 +218,7 @@ describe('nextActions', () => {
       severity: 0,
       amount: 10,
       count: 0,
-      href: '/dashboard/routing',
+      href: '/dashboard/routing#controls',
     }]);
   });
 
@@ -195,7 +241,7 @@ describe('nextActions', () => {
       severity: 2,
       amount: 0,
       count: 1,
-      href: '/dashboard/settings',
+      href: '/dashboard/settings#keys',
     }]);
   });
 

@@ -1,5 +1,13 @@
 # Refinement Log
 
+## 2026-12-29 — ITEM-161 refined on PO feedback: actions say what to do and deep-link the control
+
+An action named the step but not the next one ("p95 TTFT is over target → Open
+routing"). Each action now carries an advice line (what to do) and a button that names
+the control it opens; the link lands on the exact card or row (`#chain`,
+`#tier-pairs`, `#prune`, `#controls`, `#by-provider`, `#by-prompt`, `#keys`,
+`#provider-<id>`). The advice follows the dominant cause (waste kind, lint rule).
+
 ## 2026-12-29 — ITEM-161 delivered: Overview as the one-page decision summary
 
 The dashboard is now the four-band decision page: value KPIs with deltas,

@@ -118,7 +118,7 @@ export default async function SettingsPage(props: {
             />
           </Card>
 
-          <Card title={t('keys_title')} icon="lock">
+          <Card id="keys" title={t('keys_title')} icon="lock">
             <KeysPanel data={keysData} />
           </Card>
 

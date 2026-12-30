@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kane Mar
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import type { VerdictTone } from '@/libs/dashboardDecision';
+import type { NextAction, VerdictTone } from '@/libs/dashboardDecision';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 import { buttonVariants } from '@/components/ui/buttonVariants';
@@ -51,6 +51,67 @@ const STATUS_KEY: Record<VerdictTone, 'status_good' | 'status_warn' | 'status_ba
 };
 
 const FEED_LIMIT = 8;
+
+type AdviceKey
+  = | 'advice_errors' | 'advice_latency' | 'advice_breaker' | 'advice_budget' | 'advice_keys'
+    | 'advice_waste_tier_pair' | 'advice_waste_cache_miss'
+    | 'advice_lint_duplicate_turns' | 'advice_lint_oversized_schema'
+    | 'advice_lint_boilerplate' | 'advice_lint_repeated_system_prompt';
+
+type CtaKey
+  = | 'cta_errors' | 'cta_latency' | 'cta_breaker' | 'cta_budget' | 'cta_keys'
+    | 'cta_waste' | 'cta_waste_cache_miss' | 'cta_lint' | 'cta_lint_repeated_system_prompt';
+
+/** What to do about one action: the instruction, not just the destination. */
+const adviceKey = (action: NextAction): AdviceKey => {
+  switch (action.kind) {
+    case 'errors':
+      return 'advice_errors';
+    case 'latency':
+      return 'advice_latency';
+    case 'breaker':
+      return 'advice_breaker';
+    case 'budget':
+      return 'advice_budget';
+    case 'keys':
+      return 'advice_keys';
+    case 'waste':
+      return action.cause === 'cache_miss_system_prompt'
+        ? 'advice_waste_cache_miss'
+        : 'advice_waste_tier_pair';
+    case 'lint':
+      switch (action.cause) {
+        case 'repeated_system_prompt':
+          return 'advice_lint_repeated_system_prompt';
+        case 'oversized_schema':
+          return 'advice_lint_oversized_schema';
+        case 'boilerplate':
+          return 'advice_lint_boilerplate';
+        default:
+          return 'advice_lint_duplicate_turns';
+      }
+  }
+};
+
+/** The button names the control it opens. */
+const ctaKey = (action: NextAction): CtaKey => {
+  switch (action.kind) {
+    case 'errors':
+      return 'cta_errors';
+    case 'latency':
+      return 'cta_latency';
+    case 'breaker':
+      return 'cta_breaker';
+    case 'budget':
+      return 'cta_budget';
+    case 'keys':
+      return 'cta_keys';
+    case 'waste':
+      return action.cause === 'cache_miss_system_prompt' ? 'cta_waste_cache_miss' : 'cta_waste';
+    case 'lint':
+      return action.cause === 'repeated_system_prompt' ? 'cta_lint_repeated_system_prompt' : 'cta_lint';
+  }
+};
 
 type DashboardIndexPageProps = {
   params: Promise<{ locale: string }>;
@@ -310,10 +371,11 @@ export default async function DashboardIndexPage(props: DashboardIndexPageProps)
                         flex flex-wrap items-center justify-between gap-3 py-3
                       "
                     >
-                      <div>
+                      <div className="space-y-0.5">
                         <div className="text-sm font-medium">
                           {t(`decision_${action.kind}`)}
                         </div>
+                        <div className="text-sm">{t(adviceKey(action))}</div>
                         <div className="text-xs text-muted-foreground">
                           {evidence(action)}
                         </div>
@@ -322,7 +384,7 @@ export default async function DashboardIndexPage(props: DashboardIndexPageProps)
                         href={action.href}
                         className={buttonVariants({ variant: 'outline', size: 'sm' })}
                       >
-                        {t(`cta_${action.kind}`)}
+                        {t(ctaKey(action))}
                       </Link>
                     </li>
                   ))}

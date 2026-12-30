@@ -595,6 +595,7 @@ export const ProvidersPanel = (props: {
                 return (
                   <li
                     key={provider.id}
+                    id={`provider-${provider.id}`}
                     className={cn(
                       'rounded-lg border bg-card',
                       'border-l-4',

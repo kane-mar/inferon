@@ -62,12 +62,12 @@ export default async function RoutingPage(props: RoutingPageProps) {
   return (
     <>
       <PageHeader title={t('title_bar')} />
-      <Card title={t('chain')} icon="layers">
+      <Card id="chain" title={t('chain')} icon="layers">
         <RoutingPanel data={data} modelIds={modelIds} />
       </Card>
 
       <div className="mt-6">
-        <Card title={t('tier_pairs')} icon="prune">
+        <Card id="tier-pairs" title={t('tier_pairs')} icon="prune">
           <TierPairsPanel
             pairs={data.tier_pairs}
             modelIds={modelIds}
@@ -77,20 +77,20 @@ export default async function RoutingPage(props: RoutingPageProps) {
       </div>
 
       <div className="mt-6">
-        <Card title={t('prune')} icon="prune">
+        <Card id="prune" title={t('prune')} icon="prune">
           <PrunePanel policy={config.prune} canEdit={config.role === 'owner'} />
         </Card>
       </div>
 
       <div className="mt-6">
-        <Card title={t('controls')} icon="activity">
+        <Card id="controls" title={t('controls')} icon="activity">
           <ControlsPanel data={config} modelIds={modelIds} />
         </Card>
       </div>
 
       {data.role === 'owner' && (
         <div className="mt-6">
-          <Card title={t('audit')} icon="lock">
+          <Card id="audit" title={t('audit')} icon="lock">
             {data.audit.length === 0
               ? <Empty label={t('audit_empty')} />
               : (

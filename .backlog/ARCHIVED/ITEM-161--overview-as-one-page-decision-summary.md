@@ -62,3 +62,27 @@ PDF export, changes to the operator console.
 - `GET /v1/dashboard/api/timeseries?days=7` 200, every point carries `saved_usd`.
 - `/dashboard/spend`, `/dashboard/spend?days=7&metric=cost`, `/dashboard/quality`, `/dashboard/quality?days=7&metric=tokens` all 200 and render the moved "Usage over time" chart with its metric tabs.
 - Landing `/`, `/healthz`, `/api/health` 200; operator `/operator/slo` 200; `/v1/models` 200.
+
+---
+
+## Refinement (2026-12-29, PO feedback after using it live)
+
+PO feedback: an action like "p95 TTFT is over target → Open routing" or "Payloads are
+wasting tokens → Open payloads" named the first step but not the next one — the button
+opened a page with no hint of what to do there. Fixed:
+
+- Every action now carries an **advice line** (what to do, plain words) between the
+  title and the evidence — e.g. "Add a 5xx and 429 fallback step in Routing", "Enable
+  pruning to drop the duplicate turns", "Find the slow provider, then route to a
+  faster model".
+- The button **names the control** and the link is a **deep link to the exact card or
+  row**: `#chain` / `#tier-pairs` / `#prune` / `#controls` on Routing, `#by-provider`
+  / `#by-prompt` on the Bill, `#keys` on Settings, `#provider-<id>` on Providers
+  (Card gained an `id`; the provider row is anchored). Existing `:target`
+  scroll-margin keeps the card clear of the sticky header.
+- The advice depends on the dominant cause when there is one: the waste kind
+  (`over_provisioned` / `model_misuse` → tier pair; `cache_miss_system_prompt` →
+  prompt table) and the lint rule (`duplicate_turns` / `oversized_schema` /
+  `boilerplate` → pruning; `repeated_system_prompt` → prompt table). `nextActions`
+  computes the deep link and the `cause`; the page picks the copy — 14 unit tests.
+- Gates: tsc / eslint / i18n-check / knip clean, 225 unit tests, build green.

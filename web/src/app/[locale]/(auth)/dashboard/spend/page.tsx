@@ -208,7 +208,7 @@ export default async function SpendReportPage(props: {
         lg:grid-cols-2
       "
       >
-        <Card title={t('by_model')} icon="cost">
+        <Card id="by-model" title={t('by_model')} icon="cost">
           {models.length === 0
             ? <Empty label={t('no_data')} />
             : (
@@ -255,7 +255,7 @@ export default async function SpendReportPage(props: {
               )}
         </Card>
 
-        <Card title={t('by_provider')} icon="store">
+        <Card id="by-provider" title={t('by_provider')} icon="store">
           {providerRows.length === 0
             ? <Empty label={t('no_data')} />
             : (
@@ -268,7 +268,7 @@ export default async function SpendReportPage(props: {
               )}
         </Card>
 
-        <Card title={t('by_key')} icon="lock">
+        <Card id="by-key" title={t('by_key')} icon="lock">
           {keyRows.length === 0
             ? <Empty label={t('no_data')} />
             : (
@@ -281,7 +281,7 @@ export default async function SpendReportPage(props: {
               )}
         </Card>
 
-        <Card title={t('by_prompt')} icon="layers">
+        <Card id="by-prompt" title={t('by_prompt')} icon="layers">
           {byPrompt.prompts.length === 0
             ? (
                 <p className="text-sm text-muted-foreground">{t('no_data')}</p>
