@@ -299,3 +299,24 @@ fn the_public_report_keeps_the_pricing_and_hides_key_and_trace_ids() {
     assert!(json["top"][0]["api_key_id"].is_null(), "a public share carries no key id");
     assert!(json["top"][0]["sample_trace_id"].is_null(), "a public share carries no trace id");
 }
+
+#[test]
+fn the_settings_columns_are_bigint_so_they_decode_into_the_i64_policy() {
+    let sql = include_str!("../../db/init/061_repeat_settings.sql");
+    let table = sql
+        .split_once("CREATE TABLE IF NOT EXISTS repeat_settings")
+        .expect("repeat_settings table")
+        .1;
+    for column in ["window_seconds", "loop_threshold"] {
+        let declaration = table
+            .lines()
+            .find(|line| line.trim_start().starts_with(column))
+            .unwrap_or_else(|| panic!("{column} declaration"));
+        assert!(
+            declaration.contains("BIGINT"),
+            "{column} must be BIGINT to decode into i64: {declaration}"
+        );
+        let upcast = format!("ALTER COLUMN {column} TYPE BIGINT");
+        assert!(sql.contains(&upcast), "an already-created table needs: {upcast}");
+    }
+}
