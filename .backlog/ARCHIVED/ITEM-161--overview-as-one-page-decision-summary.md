@@ -86,3 +86,13 @@ opened a page with no hint of what to do there. Fixed:
   `boilerplate` → pruning; `repeated_system_prompt` → prompt table). `nextActions`
   computes the deep link and the `cause`; the page picks the copy — 14 unit tests.
 - Gates: tsc / eslint / i18n-check / knip clean, 225 unit tests, build green.
+
+Live verification of the refinement (2026-12-29, v0.1.6 deployed): `/dashboard` 200 —
+the live actions render as "p95 TTFT is over target → Find the slow provider, then
+route to a faster model → p95 4.88 s → Open provider table" (`/dashboard/spend#by-provider`),
+"Payloads are wasting tokens → Trim the repeated text; pruning drops duplicate turns →
+$0.97 payload waste · 621 findings → Open pruning" (`/dashboard/routing#prune`),
+"Keys have no limit → Give each key a monthly cap or rate limit → 2 keys → Open API
+keys" (`/dashboard/settings#keys`). Target anchors present: `#chain`, `#tier-pairs`,
+`#prune`, `#controls` on Routing; `#by-provider`, `#by-prompt` on the Bill; `#keys`
+on Settings; `provider-<id>` rows on Providers.
