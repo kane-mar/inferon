@@ -109,9 +109,12 @@ const WINDOW_WHERE: &str = "tenant_id = $1
 /// refusal: the request ran on the cheap tier, so it stays settleable.
 const REFUSED: &str = "prevented_kind IN ('budget', 'rate_limit')";
 
+/// Null-safe negation: `prevented_kind` is NULL on almost every trace, and
+/// `NOT (NULL IN (...))` is NULL (so a FILTER would silently drop every error).
+const NOT_REFUSED: &str = "COALESCE(prevented_kind, '') NOT IN ('budget', 'rate_limit')";
+
 /// Whether a trace is settleable: a 2xx that was not a protection refusal.
-const ELIGIBLE: &str =
-    "status_code < 400 AND COALESCE(prevented_kind, '') NOT IN ('budget', 'rate_limit')";
+const ELIGIBLE: &str = "status_code < 400 AND (prevented_kind IS NULL OR prevented_kind NOT IN ('budget', 'rate_limit'))";
 
 async fn figures(
     state: &Arc<AppState>,
@@ -122,7 +125,7 @@ async fn figures(
     let row: FiguresRow = stored(
         sqlx::query_as(&format!(
             "SELECT COUNT(*)::bigint,
-                    COUNT(*) FILTER (WHERE status_code >= 400 AND NOT ({REFUSED}))::bigint,
+                    COUNT(*) FILTER (WHERE status_code >= 400 AND {NOT_REFUSED})::bigint,
                     COUNT(*) FILTER (WHERE {REFUSED})::bigint,
                     COALESCE(SUM(upstream_cost_usd) FILTER (WHERE {ELIGIBLE}), 0),
                     COALESCE(SUM(savings_usd) FILTER (WHERE {ELIGIBLE} AND savings_kind = 'router'), 0),
@@ -203,7 +206,7 @@ async fn local_savings(
                 AND p.kind = 'local'
                 AND t.savings_kind IS NULL
                 AND t.status_code < 400
-                AND COALESCE(t.prevented_kind, '') NOT IN ('budget', 'rate_limit')
+                AND (t.prevented_kind IS NULL OR t.prevented_kind NOT IN ('budget', 'rate_limit'))
                 AND t.created_at >= NOW() - (($2 + $3) * INTERVAL '1 day')
                 AND t.created_at < NOW() - ($3 * INTERVAL '1 day')
               GROUP BY 1",
