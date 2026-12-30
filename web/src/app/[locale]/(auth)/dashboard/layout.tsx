@@ -47,6 +47,7 @@ export default async function DashboardLayout(props: DashboardLayoutProps) {
     routing: t('routing'),
     settings: t('settings'),
     bill: t('bill'),
+    statement: t('statement'),
     quality: t('quality'),
     runtime: t('runtime'),
     payloads: t('payloads'),

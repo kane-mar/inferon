@@ -2249,3 +2249,51 @@ async fn a_keyed_provider_missing_its_key_is_a_typed_refusal() {
     let json: Value = body_json(refused).await;
     assert_eq!(json["error"]["type"], "invalid_key", "{json}");
 }
+
+/// ITEM-159: the statement is session-scoped, validates its settlement basis
+/// and export format before touching the database, and only an owner may lock
+/// the baseline.
+#[tokio::test]
+async fn the_savings_statement_is_session_scoped_and_owner_locks_the_baseline() {
+    let uri = "/v1/dashboard/api/savings/statement?days=30";
+    let anonymous = crate::build_router(dashboard_state())
+        .oneshot(get(uri, None))
+        .await
+        .unwrap();
+    assert_eq!(anonymous.status(), axum::http::StatusCode::UNAUTHORIZED);
+
+    let (state, token) = tenant_role_session("owner").await;
+
+    let bad_basis = crate::build_router(state.clone())
+        .oneshot(request_with_cookie(
+            "/v1/dashboard/api/savings/statement?basis=profit",
+            &token,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(bad_basis.status(), axum::http::StatusCode::BAD_REQUEST);
+
+    let bad_format = crate::build_router(state)
+        .oneshot(request_with_cookie(
+            "/v1/dashboard/api/savings/statement?format=xml",
+            &token,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(bad_format.status(), axum::http::StatusCode::BAD_REQUEST);
+
+    let (member_state, member) = tenant_role_session("member").await;
+    let refused = crate::build_router(member_state)
+        .oneshot(post_with_cookie(
+            "/v1/dashboard/api/savings/baseline",
+            &member,
+            "{}",
+        ))
+        .await
+        .unwrap();
+    assert_eq!(
+        refused.status(),
+        axum::http::StatusCode::FORBIDDEN,
+        "a member cannot lock the baseline"
+    );
+}

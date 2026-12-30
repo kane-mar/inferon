@@ -37,6 +37,8 @@ export const dashboardNav = (isOperator: boolean): DashboardNavSection[] => [
       { href: '/dashboard', labelKey: 'overview', exact: true },
       // ITEM-142: one page for the bill — what it cost and what was avoidable.
       { href: '/dashboard/spend', labelKey: 'bill' },
+      // ITEM-159: the settlement artifact sits beside the bill it settles.
+      { href: '/dashboard/statement', labelKey: 'statement' },
       { href: '/dashboard/quality', labelKey: 'quality' },
       // ITEM-140: Runtime left the customer's tabs. Gateway microbenchmarks serve
       // the honesty stance and the operator, not the person looking at their bill.

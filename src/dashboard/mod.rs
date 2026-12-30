@@ -32,6 +32,7 @@ mod respond;
 mod routing;
 mod scope;
 mod sessions;
+mod statement;
 mod webhooks;
 
 pub use audit_admin::*;
@@ -47,6 +48,7 @@ pub use providers::*;
 pub use queries::*;
 pub use routing::*;
 pub use sessions::*;
+pub use statement::*;
 pub use webhooks::*;
 
 pub(crate) use respond::*;

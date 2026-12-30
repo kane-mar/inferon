@@ -42,10 +42,13 @@ that makes the renewal case ("you were saved $X").
 1. **It is software, not a service.** The consulting role sells human diagnosis
    and implementation. Two alignments: (a) Inferon as the platform consultants run
    the engagement on, or (b) a productized audit/savings deliverable.
-2. **No settlement artifact.** The data exists per trace, but there is no period
-   savings statement with a **frozen baseline**, no export designed as a client
-   artifact, and no exclusions page for the settlement window. Captured as
-   **ITEM-159**.
+2. **No settlement artifact.** **Delivered 2026-12-30 (ITEM-159).** The workspace
+   owner locks one immutable baseline snapshot (audited, `savings_baselines`); the
+   period statement (`/dashboard/statement`, `GET /v1/dashboard/api/savings/statement`)
+   reports spent, saved by source (router, fallback, cache, prune, local), prevented by
+   source (budget, rate_limit, downgrade), and excluded traffic; states its basis
+   (body-complete clock, USD strings, pricing, estimates, exclusions, attribution);
+   exports JSON and CSV; and has a revocable public share reusing the audit share seam.
 3. **No settlement rail.** ITEM-114 (paid licence) is staged and sells terms, not
    metered %-of-savings billing. Invoicing and payment are out of scope.
 4. **Agent-loop waste is invisible** (ITEM-160).

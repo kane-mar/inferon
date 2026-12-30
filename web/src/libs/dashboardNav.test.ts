@@ -26,6 +26,7 @@ describe('dashboardNav — four sections, reports as dashboard tabs', () => {
     expect(hrefs(dashboard?.children ?? [])).toEqual([
       '/dashboard',
       '/dashboard/spend',
+      '/dashboard/statement',
       '/dashboard/quality',
       '/dashboard/payloads',
       '/dashboard/datasets',

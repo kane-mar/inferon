@@ -65,6 +65,7 @@ pub mod retention;
 pub mod router;
 pub mod routing;
 pub mod signatures;
+pub mod statement;
 pub mod usage;
 pub mod webhooks;
 // Stores (trait seam + Postgres + in-memory).
@@ -241,6 +242,18 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/v1/dashboard/api/by-provider", get(dashboard::by_provider))
         .route("/v1/dashboard/api/by-key", get(dashboard::by_key))
         .route("/v1/public/audit/:token", get(audit::public_report))
+        .route(
+            "/v1/public/savings/statement/:token",
+            get(dashboard::public_savings_statement),
+        )
+        .route(
+            "/v1/dashboard/api/savings/statement",
+            get(dashboard::tenant_savings_statement),
+        )
+        .route(
+            "/v1/dashboard/api/savings/baseline",
+            get(dashboard::tenant_savings_baseline).post(dashboard::tenant_savings_baseline_lock),
+        )
         .route(
             "/v1/dashboard/api/audit/shares",
             get(dashboard::tenant_audit_shares).post(dashboard::tenant_audit_share_create),

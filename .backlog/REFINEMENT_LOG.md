@@ -1,5 +1,18 @@
 # Refinement Log
 
+## 2026-12-30 — ITEM-159 delivered: period savings statement with a frozen baseline
+
+The settlement artifact for a savings-share engagement: a workspace locks one immutable
+baseline snapshot (owner-only, audited in `config_audit`, SQL trigger refuses UPDATE), and
+every statement references it with a delta on the chosen basis (`savings_by` or the
+`unreduced_cost` counterfactual). The statement separates spent, saved by five sources
+(router, fallback, cache, prune, local), prevented by three (budget, rate_limit,
+downgrade), and excluded traffic counted next to the totals (errors and protection
+refusals; a downgrade request is settleable), all decimal strings. The artifact states its
+clock (body-complete), pricing, estimates and exclusions; JSON + CSV export; public share
+reuses the audit share seam. Local savings price locally served traffic at list price only
+where router/fallback attribution did not already claim it (no double count).
+
 ## 2026-12-30 — ITEM-161 refined again: lint advice names the real fix per rule
 
 "Payloads are wasting tokens → Trim the repeated text; pruning drops duplicate turns" was

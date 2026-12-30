@@ -15,7 +15,11 @@ import { InferonApi } from '@/libs/InferonApi';
  * Mint and revoke read-only audit links. The token is shown once (only its hash
  * is stored), so the panel hands over the full URL immediately after creation.
  */
-export const ShareAuditPanel = (props: { data: AuditShares }) => {
+export const ShareAuditPanel = (props: {
+  data: AuditShares;
+  /** Public page the minted link points at: the audit report or the statement. */
+  sharePath?: 'audit' | 'statement';
+}) => {
   const t = useTranslations('AuditPage');
   const locale = useLocale();
   const router = useRouter();
@@ -29,7 +33,7 @@ export const ShareAuditPanel = (props: { data: AuditShares }) => {
     setError(null);
     try {
       const { token } = await InferonApi.sameOrigin().createAuditShare();
-      setUrl(`${window.location.origin}/${locale}/audit/${token}`);
+      setUrl(`${window.location.origin}/${locale}/${props.sharePath ?? 'audit'}/${token}`);
       setCopied(false);
       router.refresh();
     } catch (cause) {

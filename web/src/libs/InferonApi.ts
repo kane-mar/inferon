@@ -372,6 +372,56 @@ export type WasteFlag = {
 
 export type Waste = Record<string, WasteFlag>;
 
+/** ITEM-159: the period savings statement (settlement artifact). */
+export type StatementTotals = {
+  requests: number;
+  excluded: { requests: number; errors: number; refused: number };
+  spent_usd: string;
+  saved_usd: string;
+  saved_by: { router: string; fallback: string; cache: string; prune: string; local: string };
+  prevented_usd: string;
+  prevented_by: { budget: string; rate_limit: string; downgrade: string };
+  unreduced_cost_usd: string;
+};
+
+export type StatementBasis = 'savings_by' | 'unreduced_cost';
+
+export type SavingsBaseline = {
+  id: string;
+  locked_at: string;
+  window_days: number;
+  offset_days: number;
+  window_start: string;
+  window_end: string;
+  totals: StatementTotals;
+};
+
+export type SavingsStatement = {
+  window: { days: number; offset_days: number; start: string; end: string };
+  totals: StatementTotals;
+  settlement: {
+    basis: StatementBasis;
+    formula: string;
+    value_usd: string;
+    baseline_value_usd: string | null;
+    delta_usd: string | null;
+    delta_percent: string | null;
+  };
+  baseline: SavingsBaseline | null;
+  stated_basis: {
+    clock_start: string;
+    clock_note: string;
+    currency: string;
+    money_format: string;
+    pricing: string;
+    estimated: string[];
+    exclusions: string;
+    attribution: string;
+  };
+};
+
+export type SavingsBaselineResponse = { baseline: SavingsBaseline | null; role: string };
+
 /** A read-only cost-audit share link (the token is shown only at creation). */
 export type AuditShare = {
   id: string;
@@ -1199,6 +1249,48 @@ export class InferonApi {
 
   publicAudit(token: string, days = 30): Promise<PublicAudit> {
     return this.request<PublicAudit>('GET', `/v1/public/audit/${token}?days=${days}`);
+  }
+
+  savingsStatement(
+    days = 30,
+    basis: StatementBasis = 'savings_by',
+    offset = 0,
+    cookie?: string,
+  ): Promise<SavingsStatement> {
+    return this.request<SavingsStatement>(
+      'GET',
+      `/v1/dashboard/api/savings/statement?days=${days}&offset=${offset}&basis=${basis}`,
+      undefined,
+      { cookie },
+    );
+  }
+
+  savingsBaseline(cookie?: string): Promise<SavingsBaselineResponse> {
+    return this.request<SavingsBaselineResponse>(
+      'GET',
+      '/v1/dashboard/api/savings/baseline',
+      undefined,
+      { cookie },
+    );
+  }
+
+  lockSavingsBaseline(
+    days: number,
+    offset: number,
+    cookie?: string,
+  ): Promise<{ baseline: SavingsBaseline }> {
+    return this.request('POST', '/v1/dashboard/api/savings/baseline', { days, offset }, { cookie });
+  }
+
+  publicSavingsStatement(
+    token: string,
+    days = 30,
+    basis: StatementBasis = 'savings_by',
+  ): Promise<SavingsStatement> {
+    return this.request<SavingsStatement>(
+      'GET',
+      `/v1/public/savings/statement/${token}?days=${days}&basis=${basis}`,
+    );
   }
 
   createProvider(body: NewProvider, cookie?: string): Promise<{ id: string }> {
