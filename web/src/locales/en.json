@@ -484,7 +484,15 @@
     "setting_fallbacks": "Fallback chain",
     "setting_tier_pairs": "Cheaper model pairs",
     "setting_prune": "Context pruning",
-    "primary_hint": "the model your request asks for"
+    "primary_hint": "the model your request asks for",
+    "repeat_settings": "Repeated calls",
+    "repeat_window": "Window (seconds)",
+    "repeat_loop": "Loop threshold (calls)",
+    "repeat_hint": "Conservative defaults: 300 seconds, 5 calls",
+    "repeat_save": "Save",
+    "repeat_saving": "Saving…",
+    "repeat_saved": "Saved.",
+    "setting_repeat_settings": "Repeated-call detector"
   },
   "ControlsPage": {
     "budget": "Monthly budget (USD)",
@@ -651,7 +659,19 @@
     "public_title": "Cost audit",
     "invalid_title": "This link is not available",
     "public_text": "Read-only, live traffic",
-    "invalid_text": "It may have been revoked, or the address is wrong."
+    "invalid_text": "It may have been revoked, or the address is wrong.",
+    "f7_title": "Repeated calls",
+    "f7_prompts": "Repeated prompts",
+    "f7_repeat_calls": "Repeat calls",
+    "f7_loops": "Loops",
+    "f7_prompt": "Prompt",
+    "f7_calls": "Calls",
+    "f7_repeats": "Repeats",
+    "f7_cost": "Wasted",
+    "f7_shape": "Shape",
+    "f7_shape_unique": "Unique",
+    "f7_shape_duplicate": "Duplicate",
+    "f7_shape_loop": "Loop"
   },
   "DatasetsPage": {
     "title_bar": "Datasets",

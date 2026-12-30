@@ -266,7 +266,7 @@ async fn waste_rows(
     .map_err(|e| e.to_string())
 }
 
-/// Aggregate the grouped waste rows into the six-finding shape. A cache miss
+/// Aggregate the grouped waste rows into the audit's waste shape. A cache miss
 /// and an empty suggestion are spend-only: there is no cheaper model to price.
 fn waste_json(rows: Vec<WasteRow>) -> Value {
     let mut waste = serde_json::Map::new();
@@ -389,8 +389,8 @@ async fn errors(
     .map_err(|e| e.to_string())
 }
 
-/// The six-finding read model behind a shared link. Aggregates only: no prompt,
-/// key or completion ever leaves this function.
+/// The seven-finding read model behind a shared link. Aggregates only: no prompt,
+/// key secret, internal id or completion ever leaves this function.
 pub async fn report(pool: &PgPool, tenant_id: Uuid, days: i64) -> Result<Value, String> {
     let summary = summary(pool, tenant_id, days).await?;
     let waste = waste_json(waste_rows(pool, tenant_id, days).await?);
@@ -404,6 +404,10 @@ pub async fn report(pool: &PgPool, tenant_id: Uuid, days: i64) -> Result<Value, 
     let rate = |part: i64, total: i64| -> Option<f64> {
         (total > 0).then(|| part as f64 / total as f64)
     };
+
+    let repeats = crate::repeats::report_for(pool, tenant_id, days, crate::repeats::DEFAULT_TOP_N)
+        .await?
+        .to_public_json();
 
     Ok(json!({
         "window_days": days,
@@ -419,6 +423,7 @@ pub async fn report(pool: &PgPool, tenant_id: Uuid, days: i64) -> Result<Value, 
             "cache_affinity_requests": summary.8,
         },
         "waste": waste,
+        "repeats": repeats,
         "top": top,
         "quality": {
             "error_rate": rate(quality.1, quality.0),

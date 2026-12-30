@@ -62,7 +62,7 @@ export default async function SpendReportPage(props: {
   // ITEM-103: the unit of work — what one client transaction costs — is a spend
   // question, so it lives here rather than beside the latency numbers.
   // ITEM-142: the audit's inputs come with them: one page, one window, one fetch.
-  const [byModel, byProvider, byKey, byPrompt, keys, sessions, summary, waste, quality, shares, series]
+  const [byModel, byProvider, byKey, byPrompt, keys, sessions, summary, waste, repeats, quality, shares, series]
     = await Promise.all([
       api.byModel(days, session.cookie),
       api.byProvider(days, 0, session.cookie),
@@ -72,6 +72,7 @@ export default async function SpendReportPage(props: {
       api.sessions(days, session.cookie),
       api.summary(days, 0, session.cookie),
       api.waste(days, session.cookie),
+      api.repeats(days, session.cookie),
       api.quality(days, session.cookie),
       api.auditShares(session.cookie),
       api.timeseries(days, 0, session.cookie),
@@ -92,6 +93,7 @@ export default async function SpendReportPage(props: {
       affinity: summary.cache_affinity_requests,
     },
     waste,
+    repeats,
     top: {
       model: topModel ? { name: topModel.model, cost: topModel.cost_usd } : undefined,
       provider: topProvider

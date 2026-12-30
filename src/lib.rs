@@ -60,6 +60,7 @@ pub mod preflight;
 pub mod prune;
 pub mod quality;
 pub mod ratelimit;
+pub mod repeats;
 pub mod retired;
 pub mod retention;
 pub mod router;
@@ -264,6 +265,11 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         )
         .route("/v1/dashboard/api/quality", get(dashboard::quality))
         .route("/v1/dashboard/api/waste", get(dashboard::waste))
+        .route("/v1/dashboard/api/repeats", get(dashboard::tenant_repeats))
+        .route(
+            "/v1/dashboard/api/repeats/settings",
+            get(dashboard::tenant_repeat_settings).post(dashboard::tenant_repeat_settings_set),
+        )
         .route("/v1/dashboard/api/timeseries", get(dashboard::timeseries))
         .route("/v1/dashboard/api/guard", get(dashboard::guard))
         .route("/v1/dashboard/api/operator/tenants", get(dashboard::operator_tenants))

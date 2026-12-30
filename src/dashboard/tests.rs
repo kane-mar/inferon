@@ -2297,3 +2297,34 @@ async fn the_savings_statement_is_session_scoped_and_owner_locks_the_baseline() 
         "a member cannot lock the baseline"
     );
 }
+
+/// ITEM-160: the repeat finding is scoped to the caller, and only an owner may
+/// change the detection window or loop threshold.
+#[tokio::test]
+async fn the_repeat_finding_is_scoped_and_only_an_owner_changes_its_settings() {
+    for uri in [
+        "/v1/dashboard/api/repeats?days=7",
+        "/v1/dashboard/api/repeats/settings",
+    ] {
+        let anonymous = crate::build_router(dashboard_state())
+            .oneshot(get(uri, None))
+            .await
+            .unwrap();
+        assert_eq!(
+            anonymous.status(),
+            axum::http::StatusCode::UNAUTHORIZED,
+            "{uri} answered without a session"
+        );
+    }
+
+    let (member_state, member) = tenant_role_session("member").await;
+    let refused = crate::build_router(member_state)
+        .oneshot(post_with_cookie(
+            "/v1/dashboard/api/repeats/settings",
+            &member,
+            r#"{"window_seconds":60,"loop_threshold":3}"#,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(refused.status(), axum::http::StatusCode::FORBIDDEN);
+}

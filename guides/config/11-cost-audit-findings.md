@@ -1,6 +1,6 @@
-# Reading the cost audit's six findings
+# Reading the cost audit's seven findings
 
-The **Cost audit** (`/audit`, and its public share link) is the one-page money story: six
+The **Cost audit** (`/audit`, and its public share link) is the one-page money story: seven
 findings, each with a number from *your* traffic and the control that changes it. Nothing
 in it is a projection : every figure is read from traces you already have.
 
@@ -73,9 +73,22 @@ the error rate, and the top error class in words
 error rate is a provider problem; a checker fallback rate that is not near zero is a cheap
 model that cannot hold your schema.
 
+## Finding 7: Repeated calls and agent loops
+
+*The same request sent again inside a short window, priced at what those repeats cost.*
+
+Detected when the same key sends the same prompt (same payload hash, or the same system
+prompt hash and token shape without payload capture) twice or more inside the repeat
+window. The first call is kept. A window with `loop_threshold` calls or more is a loop;
+fewer calls are a duplicate. The defaults are 300 seconds and 5 calls.
+
+**What to do:** stop the retry or polling loop in the caller. If the calls are intentional,
+raise the window or threshold under **Routing → Repeated calls**. The finding is priced at
+the recorded upstream cost of the duplicate calls, not an estimate.
+
 ## Sharing the audit
 
-**Cost audit → Share** creates a read-only link with a token. It shows the same six
+**Cost audit → Share** creates a read-only link with a token. It shows the same seven
 findings for a fixed window and nothing else: no prompts, no keys, no settings. Revoke it
 and the link dies immediately.
 

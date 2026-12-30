@@ -1,5 +1,16 @@
 # Refinement Log
 
+## 2026-12-30 — ITEM-160 delivered: agent-loop and repeated-call waste detector
+
+The last gap in the cost-audit menu: identical calls repeated inside a short window are
+now priced at their recorded upstream cost and surfaced as finding 7 on the Bill page and
+the public audit report. Identity is per key and prompt (payload hash when capture is on,
+system prompt hash plus token shape when it is off); the first call in each window is
+kept, the rest are waste; `loop_threshold` calls in one window is a loop, separate from a
+one-off duplicate. The threshold and window are per-workspace settings (defaults 300 s
+and 5 calls, owner-only, clamped and audited). Read-only: a bounded `traces` read, no new
+write path; the public share drops key and trace ids. The pullable list is now empty.
+
 ## 2026-12-30 — ITEM-159 delivered: period savings statement with a frozen baseline
 
 The settlement artifact for a savings-share engagement: a workspace locks one immutable

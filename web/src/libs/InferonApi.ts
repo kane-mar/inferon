@@ -372,6 +372,34 @@ export type WasteFlag = {
 
 export type Waste = Record<string, WasteFlag>;
 
+/** ITEM-160: repeated calls and agent-loop waste, priced at recorded cost. */
+export type RepeatPrompt = {
+  system_prompt_hash: string | null;
+  payload_hash: string | null;
+  api_key_id: string | null;
+  calls: number;
+  repeat_calls: number;
+  shape: 'unique' | 'duplicate' | 'loop';
+  wasted_usd: string;
+  sample_trace_id: string | null;
+};
+
+export type RepeatReport = {
+  window_seconds: number;
+  loop_threshold: number;
+  repeated_prompts: number;
+  repeat_calls: number;
+  loops: number;
+  wasted_usd: string;
+  top: RepeatPrompt[];
+};
+
+export type RepeatSettings = {
+  window_seconds: number;
+  loop_threshold: number;
+  role: Role;
+};
+
 /** ITEM-159: the period savings statement (settlement artifact). */
 export type StatementTotals = {
   requests: number;
@@ -448,6 +476,7 @@ export type PublicAudit = {
     cache_affinity_requests: number;
   };
   waste: Record<string, WasteFlag>;
+  repeats: RepeatReport;
   top: {
     model: { name: string; cost_usd: string } | null;
     provider: { name: string; cost_usd: string } | null;
@@ -1191,6 +1220,21 @@ export class InferonApi {
 
   waste(days: number, cookie?: string): Promise<Waste> {
     return this.request<Waste>('GET', `/v1/dashboard/api/waste${windowQuery(days)}`, undefined, { cookie });
+  }
+
+  repeats(days: number, cookie?: string): Promise<RepeatReport> {
+    return this.request<RepeatReport>('GET', `/v1/dashboard/api/repeats${windowQuery(days)}`, undefined, { cookie });
+  }
+
+  repeatSettings(cookie?: string): Promise<RepeatSettings> {
+    return this.request<RepeatSettings>('GET', '/v1/dashboard/api/repeats/settings', undefined, { cookie });
+  }
+
+  updateRepeatSettings(
+    body: { window_seconds: number; loop_threshold: number },
+    cookie?: string,
+  ): Promise<{ window_seconds: number; loop_threshold: number }> {
+    return this.request('POST', '/v1/dashboard/api/repeats/settings', body, { cookie });
   }
 
   keys(cookie?: string): Promise<KeysResponse> {

@@ -7,6 +7,7 @@ import { Card } from '@/features/dashboard/Card';
 import { ControlsPanel } from '@/features/dashboard/ControlsPanel';
 import { Empty } from '@/features/dashboard/Empty';
 import { PrunePanel } from '@/features/dashboard/PrunePanel';
+import { RepeatPanel } from '@/features/dashboard/RepeatPanel';
 import { HEAD_LEFT } from '@/features/dashboard/reportFormat';
 import { RoutingPanel } from '@/features/dashboard/RoutingPanel';
 import { TierPairsPanel } from '@/features/dashboard/TierPairsPanel';
@@ -49,10 +50,11 @@ export default async function RoutingPage(props: RoutingPageProps) {
 
   const t = await getTranslations({ locale, namespace: 'RoutingPage' });
   const api = InferonApi.fromEnv();
-  const [data, models, config] = await Promise.all([
+  const [data, models, config, repeatSettings] = await Promise.all([
     api.routing(session.cookie),
     api.models(session.cookie),
     api.config(session.cookie),
+    api.repeatSettings(session.cookie),
   ]);
   const modelIds = models.providers
     .flatMap(provider => provider.models)
@@ -85,6 +87,12 @@ export default async function RoutingPage(props: RoutingPageProps) {
       <div className="mt-6">
         <Card id="controls" title={t('controls')} icon="activity">
           <ControlsPanel data={config} modelIds={modelIds} />
+        </Card>
+      </div>
+
+      <div className="mt-6">
+        <Card id="repeat" title={t('repeat_settings')} icon="activity">
+          <RepeatPanel data={repeatSettings} />
         </Card>
       </div>
 

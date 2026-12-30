@@ -484,7 +484,15 @@
     "setting_fallbacks": "Chaîne de repli",
     "setting_tier_pairs": "Paires de modèles moins chers",
     "setting_prune": "Élagage du contexte",
-    "primary_hint": "le modèle demandé par votre requête"
+    "primary_hint": "le modèle demandé par votre requête",
+    "repeat_settings": "Appels répétés",
+    "repeat_window": "Fenêtre (secondes)",
+    "repeat_loop": "Seuil de boucle (appels)",
+    "repeat_hint": "Valeurs par défaut : 300 secondes, 5 appels",
+    "repeat_save": "Enregistrer",
+    "repeat_saving": "Enregistrement…",
+    "repeat_saved": "Enregistré.",
+    "setting_repeat_settings": "Détecteur d’appels répétés"
   },
   "ControlsPage": {
     "budget": "Budget mensuel (USD)",
@@ -651,7 +659,19 @@
     "public_title": "Audit de coûts",
     "invalid_title": "Ce lien n'est pas disponible",
     "public_text": "Lecture seule, trafic réel",
-    "invalid_text": "Il a peut-être été révoqué, ou l'adresse est incorrecte."
+    "invalid_text": "Il a peut-être été révoqué, ou l'adresse est incorrecte.",
+    "f7_title": "Appels répétés",
+    "f7_prompts": "Prompts répétés",
+    "f7_repeat_calls": "Appels répétés",
+    "f7_loops": "Boucles",
+    "f7_prompt": "Prompt",
+    "f7_calls": "Appels",
+    "f7_repeats": "Répétitions",
+    "f7_cost": "Gaspillé",
+    "f7_shape": "Forme",
+    "f7_shape_unique": "Unique",
+    "f7_shape_duplicate": "Doublon",
+    "f7_shape_loop": "Boucle"
   },
   "DatasetsPage": {
     "title_bar": "Jeux de données",

@@ -25,7 +25,7 @@
 | **Swap frontier → cheap on simple steps** | heuristic router + tier pairs; adaptive policy loop with objective `cost` / `balanced` / `quality` (ITEM-141); per-step fallback chains (ITEM-109); budget control loop, 85% downgrade and 100% typed refusal instead of a cap |
 | **Add caching** | cache-hit telemetry (`cached_prompt_tokens`, `cache_savings_usd`, cache hit rate); cache-affinity routing (`prefer_warm`); context pruning with a holdout comparison and 5-point auto rollback; attribution in `savings_by {router, fallback, cache, prune, local}` |
 | **Cheaper hardware / local** | local providers priced at zero in the same ledger (`is_local`) and usable as fallback steps |
-| **Kill unnecessary agent loops** | **gap.** A gateway sees calls, not the orchestration graph. Partial coverage: the linter flags repeated uncached system prompts, task-signature clustering and payload views, and the passive-distillation flywheel can replace steps with a cheaper adapted model. Captured as ITEM-160 |
+| **Kill unnecessary agent loops** | **Delivered 2026-12-30 (ITEM-160).** `GET /v1/dashboard/api/repeats` groups traces by key and prompt identity (payload hash, or system prompt hash plus token shape without capture), keeps the first call in each window (default 300 s) and prices the repeats at their recorded upstream cost. Five or more calls in one window (configurable per workspace) is a loop, separate from a duplicate. Surfaced as finding 7 on the Bill page and the public audit report, with the top repeated prompts. The gateway still sees calls, not the orchestration graph |
 
 ## Why performance pricing needs Inferon
 
@@ -51,7 +51,7 @@ that makes the renewal case ("you were saved $X").
    exports JSON and CSV; and has a revocable public share reusing the audit share seam.
 3. **No settlement rail.** ITEM-114 (paid licence) is staged and sells terms, not
    metered %-of-savings billing. Invoicing and payment are out of scope.
-4. **Agent-loop waste is invisible** (ITEM-160).
+4. **Agent-loop waste is invisible.** **Delivered 2026-12-30 (ITEM-160):** the repeat/loop detector prices identical calls repeated inside a window and surfaces them as finding 7 on the Bill page and audit report.
 5. **Competitive note.** Savings attribution is common (LiteLLM, Portkey,
    Helicone); the defensible part stays what the PMF note says: true in-band cost,
    the control loop, local-at-zero and honesty of basis.

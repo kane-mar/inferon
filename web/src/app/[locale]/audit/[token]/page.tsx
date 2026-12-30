@@ -48,6 +48,7 @@ export default async function PublicAuditPage(props: {
       affinity: report.summary.cache_affinity_requests,
     },
     waste: report.waste,
+    repeats: report.repeats,
     top: {
       model: report.top.model
         ? { name: report.top.model.name, cost: report.top.model.cost_usd }

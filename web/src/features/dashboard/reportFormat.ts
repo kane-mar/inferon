@@ -22,6 +22,12 @@ export const HEAD_RIGHT = `${HEAD} text-right`;
 // report page imports its atoms from one module.
 export { duration, micros, percent } from '@/libs/format';
 
+/** A repeated prompt is named by its payload hash, or the system prompt hash without capture. */
+export const promptLabel = (prompt: {
+  payload_hash: string | null;
+  system_prompt_hash: string | null;
+}): string => prompt.payload_hash ?? prompt.system_prompt_hash ?? '—';
+
 /** A hash, short enough for a table; the caller puts the full value in `title`. */
 export const shortHash = (hash: string, length = 10): string => hash.slice(0, length);
 
