@@ -39,7 +39,7 @@ audit finding), inspecting orchestration outside Inferon.
 
 ## Delivered (2026-12-30)
 
-- **Pure classifier** (`src/repeats.rs`, 17 tests): traces are grouped by key and prompt
+- **Pure classifier** (`src/repeats.rs`, 21 tests): traces are grouped by key and prompt
   identity — `(system_prompt_hash, payload_hash)` when payload capture was on, or
   `(system_prompt_hash, prompt_tokens, completion_tokens)` without capture; a trace with
   no identity is ignored. Within each fixed-start window (default 300 s) the first call is
@@ -62,7 +62,7 @@ audit finding), inspecting orchestration outside Inferon.
   Repeated calls` edits the workspace window and loop threshold (owners only, server
   clamped values written back). EN/FR copy; the cost-audit guide now documents seven
   findings.
-- **Gates**: Rust 669 tests + clippy clean; web tsc / eslint / i18n-check / knip / 232 unit
+- **Gates**: Rust 674 tests + clippy clean; web tsc / eslint / i18n-check / knip / 232 unit
   tests / `next build --webpack` green; `check-guides.py` ok.
 
 
@@ -96,3 +96,13 @@ audit finding), inspecting orchestration outside Inferon.
   audit share JSON 200 with `repeats` (top `api_key_id` and `sample_trace_id`
   null) and after revoke 404. The two `repeat_settings` audit entries record
   the clamp and the restore.
+
+- **Live defect found after delivery, fixed in v0.1.12** (c6e755e): the Bill
+  page stalled for 13–44s (and could look empty) because `GET repeats` computed
+  `md5(raw_prompt::text)` over every trace in the window (244 MB of JSONB in 7
+  days). The loader now reads `pg_column_size(raw_prompt)` first (6 ms),
+  prefilters candidate groups in pure Rust, and hashes only the candidate rows
+  (23 rows / 14 MB in production) within a 16 MB budget; the exact payload
+  identity is unchanged and tests cover the prefilter plus hash split. Live on
+  v0.1.12: repeats 1.35s (7d) / 0.70s (30d), Bill page 200 in 2.38s, finding
+  unchanged (10 repeated prompts, 13 repeat calls, 0 loops, `0.034428`).
