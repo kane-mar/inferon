@@ -8,7 +8,7 @@
 //! priced at its recorded upstream cost. A window with `loop_threshold` or more
 //! calls is a loop; a smaller repeat is a duplicate.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rust_decimal::Decimal;
 use serde_json::{json, Value};
@@ -23,6 +23,9 @@ pub const MIN_LOOP_THRESHOLD: i64 = 2;
 pub const MAX_LOOP_THRESHOLD: i64 = 100;
 /// Bounded read: the most recent occurrences in the report window.
 const MAX_OCCURRENCES: i64 = 50_000;
+/// Upper bound on captured payload bytes hashed per report; candidate rows are
+/// taken newest-first, so a huge workspace stays bounded and recent loops win.
+pub const MAX_HASH_BYTES: i64 = 16 * 1024 * 1024;
 /// Default size of the top repeated prompts list.
 pub const DEFAULT_TOP_N: usize = 10;
 
@@ -83,6 +86,23 @@ pub struct Occurrence {
     pub at: i64,
 }
 
+/// One trace as read from `traces` before payload hashes are resolved.
+///
+/// `payload_size` is the stored JSONB size: cheap to read, and equal for two
+/// identical captured payloads. Only rows in a candidate group that repeats get
+/// the expensive `md5(raw_prompt::text)`.
+#[derive(Clone, Debug)]
+struct LoadedOccurrence {
+    trace_id: Uuid,
+    api_key_id: Option<Uuid>,
+    system_prompt_hash: Option<String>,
+    payload_size: Option<i64>,
+    prompt_tokens: i64,
+    completion_tokens: i64,
+    cost_usd: Decimal,
+    at: i64,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Identity {
     /// Payload capture was on: the full prompt payload is the identity.
@@ -98,6 +118,110 @@ enum Identity {
         prompt_tokens: i64,
         completion_tokens: i64,
     },
+}
+
+/// The cheap prefilter identity. Any exact repeat shares one of these keys.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum CandidateKey {
+    PayloadSize {
+        key: Option<Uuid>,
+        system_prompt_hash: Option<String>,
+        size: i64,
+    },
+    Shape {
+        key: Option<Uuid>,
+        system_prompt_hash: String,
+        prompt_tokens: i64,
+        completion_tokens: i64,
+    },
+}
+
+fn candidate_key(occurrence: &LoadedOccurrence) -> Option<CandidateKey> {
+    match occurrence.payload_size {
+        Some(size) => Some(CandidateKey::PayloadSize {
+            key: occurrence.api_key_id,
+            system_prompt_hash: occurrence.system_prompt_hash.clone(),
+            size,
+        }),
+        None => Some(CandidateKey::Shape {
+            key: occurrence.api_key_id,
+            system_prompt_hash: occurrence.system_prompt_hash.clone()?,
+            prompt_tokens: occurrence.prompt_tokens,
+            completion_tokens: occurrence.completion_tokens,
+        }),
+    }
+}
+
+/// Trace ids whose candidate group repeats, newest-first within the payload
+/// hash budget. Rows outside this set cannot contribute to the finding.
+fn candidate_ids(loaded: &[LoadedOccurrence], budget_bytes: i64) -> Vec<Uuid> {
+    let mut counts: BTreeMap<CandidateKey, usize> = BTreeMap::new();
+    for occurrence in loaded {
+        if let Some(key) = candidate_key(occurrence) {
+            *counts.entry(key).or_default() += 1;
+        }
+    }
+    let mut selected: BTreeMap<CandidateKey, bool> = BTreeMap::new();
+    let mut hashed_bytes = 0i64;
+    let mut ids = Vec::new();
+    for occurrence in loaded {
+        let Some(key) = candidate_key(occurrence) else {
+            continue;
+        };
+        let count = counts.get(&key).copied().unwrap_or(0);
+        if count < 2 {
+            continue;
+        }
+        let include = *selected.entry(key).or_insert_with(|| {
+            let group_bytes = occurrence
+                .payload_size
+                .unwrap_or(0)
+                .saturating_mul(count as i64);
+            let fits = hashed_bytes.saturating_add(group_bytes) <= budget_bytes;
+            if fits {
+                hashed_bytes += group_bytes;
+            }
+            fits
+        });
+        if include {
+            ids.push(occurrence.trace_id);
+        }
+    }
+    ids
+}
+
+fn resolve_occurrences(
+    loaded: Vec<LoadedOccurrence>,
+    ids: &[Uuid],
+    hashes: &HashMap<Uuid, String>,
+) -> Vec<Occurrence> {
+    let selected: HashSet<Uuid> = ids.iter().copied().collect();
+    loaded
+        .into_iter()
+        .filter_map(|occurrence| {
+            if !selected.contains(&occurrence.trace_id) {
+                return None;
+            }
+            let payload_hash = if occurrence.payload_size.is_some() {
+                hashes.get(&occurrence.trace_id).cloned()
+            } else {
+                None
+            };
+            if occurrence.payload_size.is_some() && payload_hash.is_none() {
+                return None;
+            }
+            Some(Occurrence {
+                trace_id: occurrence.trace_id,
+                api_key_id: occurrence.api_key_id,
+                system_prompt_hash: occurrence.system_prompt_hash,
+                payload_hash,
+                prompt_tokens: occurrence.prompt_tokens,
+                completion_tokens: occurrence.completion_tokens,
+                cost_usd: occurrence.cost_usd,
+                at: occurrence.at,
+            })
+        })
+        .collect()
 }
 
 fn identity(occurrence: &Occurrence) -> Option<Identity> {
@@ -336,13 +460,13 @@ pub async fn save_policy(pool: &PgPool, tenant_id: Uuid, policy: Policy) -> Resu
     Ok(policy)
 }
 
-/// `(trace_id, api_key_id, system_prompt_hash, payload_hash, prompt_tokens,
+/// `(trace_id, api_key_id, system_prompt_hash, payload_size, prompt_tokens,
 /// completion_tokens, cost_usd, at)` — the columns one trace contributes.
 type OccurrenceRow = (
     Uuid,
     Option<Uuid>,
     Option<String>,
-    Option<String>,
+    Option<i64>,
     i64,
     i64,
     Decimal,
@@ -351,17 +475,17 @@ type OccurrenceRow = (
 
 /// Read the bounded set of identifiable traces in the window.
 ///
-/// Identity comes from the stored prompt: the full payload hash when payload
-/// capture was on, otherwise the system prompt hash plus the token shape.
+/// The first read is deliberately cheap: `pg_column_size(raw_prompt)` instead
+/// of hashing the payload, so the page never detoasts the whole window.
 async fn load_occurrences(
     pool: &PgPool,
     tenant_id: Uuid,
     days: i64,
-) -> Result<Vec<Occurrence>, String> {
+) -> Result<Vec<LoadedOccurrence>, String> {
     let rows: Vec<OccurrenceRow> = sqlx::query_as(
         "SELECT id, api_key_id, system_prompt_hash,
                 CASE WHEN raw_prompt IS NULL THEN NULL
-                     ELSE md5(raw_prompt::text) END,
+                     ELSE pg_column_size(raw_prompt)::bigint END,
                 prompt_tokens::bigint, completion_tokens::bigint,
                 upstream_cost_usd,
                 EXTRACT(EPOCH FROM created_at)::bigint
@@ -385,16 +509,16 @@ async fn load_occurrences(
                 trace_id,
                 api_key_id,
                 system_prompt_hash,
-                payload_hash,
+                payload_size,
                 prompt_tokens,
                 completion_tokens,
                 cost_usd,
                 at,
-            )| Occurrence {
+            )| LoadedOccurrence {
                 trace_id,
                 api_key_id,
                 system_prompt_hash,
-                payload_hash,
+                payload_size,
                 prompt_tokens,
                 completion_tokens,
                 cost_usd,
@@ -402,6 +526,27 @@ async fn load_occurrences(
             },
         )
         .collect())
+}
+
+/// The expensive read: hash only the candidate rows' captured payloads.
+async fn load_payload_hashes(
+    pool: &PgPool,
+    tenant_id: Uuid,
+    ids: &[Uuid],
+) -> Result<HashMap<Uuid, String>, String> {
+    let rows: Vec<(Uuid, String)> = sqlx::query_as(
+        "SELECT id, md5(raw_prompt::text)
+           FROM traces
+          WHERE tenant_id = $1
+            AND id = ANY($2)
+            AND raw_prompt IS NOT NULL",
+    )
+    .bind(tenant_id)
+    .bind(ids)
+    .fetch_all(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(rows.into_iter().collect())
 }
 
 /// The priced repeat finding for a workspace window.
@@ -412,7 +557,13 @@ pub async fn report_for(
     top_n: usize,
 ) -> Result<Report, String> {
     let policy = policy_for(pool, tenant_id).await?;
-    let occurrences = load_occurrences(pool, tenant_id, days).await?;
+    let loaded = load_occurrences(pool, tenant_id, days).await?;
+    let ids = candidate_ids(&loaded, MAX_HASH_BYTES);
+    if ids.is_empty() {
+        return Ok(analyze(Vec::new(), policy, top_n));
+    }
+    let hashes = load_payload_hashes(pool, tenant_id, &ids).await?;
+    let occurrences = resolve_occurrences(loaded, &ids, &hashes);
     Ok(analyze(occurrences, policy, top_n))
 }
 

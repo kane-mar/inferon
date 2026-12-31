@@ -320,3 +320,106 @@ fn the_settings_columns_are_bigint_so_they_decode_into_the_i64_policy() {
         assert!(sql.contains(&upcast), "an already-created table needs: {upcast}");
     }
 }
+
+fn loaded(
+    id: u128,
+    key: Option<Uuid>,
+    system: Option<&str>,
+    payload_size: Option<i64>,
+    prompt_tokens: i64,
+    completion_tokens: i64,
+) -> LoadedOccurrence {
+    LoadedOccurrence {
+        trace_id: Uuid::from_u128(id),
+        api_key_id: key,
+        system_prompt_hash: system.map(str::to_string),
+        payload_size,
+        prompt_tokens,
+        completion_tokens,
+        cost_usd: dec("0.10"),
+        at: 1_000 + id as i64,
+    }
+}
+
+#[test]
+fn candidate_ids_keeps_only_groups_that_could_repeat() {
+    let key = Some(Uuid::from_u128(9));
+    let rows = vec![
+        loaded(1, key, Some("sys"), Some(100), 100, 50),
+        loaded(2, key, Some("sys"), Some(100), 100, 50),
+        loaded(3, key, Some("sys"), Some(200), 100, 50),
+    ];
+
+    let ids = candidate_ids(&rows, MAX_HASH_BYTES);
+
+    assert_eq!(ids, vec![Uuid::from_u128(1), Uuid::from_u128(2)]);
+}
+
+#[test]
+fn candidate_ids_selects_repeated_shapes_without_payload_capture() {
+    let key = Some(Uuid::from_u128(9));
+    let rows = vec![
+        loaded(1, key, Some("sys"), None, 100, 50),
+        loaded(2, key, Some("sys"), None, 100, 50),
+        loaded(3, key, Some("sys"), None, 101, 50),
+    ];
+
+    let ids = candidate_ids(&rows, MAX_HASH_BYTES);
+
+    assert_eq!(ids, vec![Uuid::from_u128(1), Uuid::from_u128(2)]);
+}
+
+#[test]
+fn candidate_ids_stay_within_the_hash_budget() {
+    let key = Some(Uuid::from_u128(9));
+    let rows = vec![
+        loaded(1, key, Some("sys"), Some(60), 100, 50),
+        loaded(2, key, Some("sys"), Some(60), 100, 50),
+    ];
+
+    assert!(candidate_ids(&rows, 100).is_empty(), "120 bytes exceed the 100-byte budget");
+}
+
+#[test]
+fn candidate_hashes_split_same_size_prompts_that_differ() {
+    let key = Some(Uuid::from_u128(9));
+    let rows = vec![
+        loaded(1, key, Some("sys"), Some(100), 100, 50),
+        loaded(2, key, Some("sys"), Some(100), 100, 50),
+    ];
+    let ids = candidate_ids(&rows, MAX_HASH_BYTES);
+    let hashes: std::collections::HashMap<Uuid, String> = [
+        (Uuid::from_u128(1), "payload-a".to_string()),
+        (Uuid::from_u128(2), "payload-b".to_string()),
+    ]
+    .into_iter()
+    .collect();
+
+    let occurrences = resolve_occurrences(rows, &ids, &hashes);
+
+    assert_eq!(
+        analyze(occurrences, policy(), 10).repeat_calls,
+        0,
+        "same size but different payload hash is not a repeat"
+    );
+}
+
+#[test]
+fn candidate_hashes_keep_identical_payloads_as_repeats() {
+    let key = Some(Uuid::from_u128(9));
+    let rows = vec![
+        loaded(1, key, Some("sys"), Some(100), 100, 50),
+        loaded(2, key, Some("sys"), Some(100), 100, 50),
+    ];
+    let ids = candidate_ids(&rows, MAX_HASH_BYTES);
+    let hashes: std::collections::HashMap<Uuid, String> = [
+        (Uuid::from_u128(1), "same-payload".to_string()),
+        (Uuid::from_u128(2), "same-payload".to_string()),
+    ]
+    .into_iter()
+    .collect();
+
+    let occurrences = resolve_occurrences(rows, &ids, &hashes);
+
+    assert_eq!(analyze(occurrences, policy(), 10).repeat_calls, 1);
+}
