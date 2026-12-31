@@ -73,7 +73,10 @@ export default async function DashboardLayout(props: DashboardLayoutProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-20 border-b bg-background">
+      <header className="
+        sticky top-0 z-20 border-b bg-card/95 shadow-sm backdrop-blur-sm
+      "
+      >
         <div className="mx-auto flex max-w-7xl items-center justify-between p-3">
           <DashboardShell menu={menu} />
         </div>

@@ -40,10 +40,15 @@
   --radius-chart: 0.75rem;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-heading: var(--font-bitter), ui-serif, Georgia, serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-panel: var(--panel);
+  --color-success-surface: var(--success-surface);
+  --color-warning-surface: var(--warning-surface);
+  --color-destructive-surface: var(--destructive-surface);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
@@ -97,19 +102,24 @@
  */
 :root {
   --radius: 0.25rem;
-  --background: #fcfdff;
-  --foreground: #1b1e25; /* 16.4:1 */
+  --background: #eef2f8;
+  --foreground: #1a1d24; /* 15.0:1 */
   --card: #ffffff;
-  --card-foreground: #1b1e25;
+  --card-foreground: #1a1d24;
   --popover: #ffffff;
-  --popover-foreground: #1b1e25;
+  --popover-foreground: #1a1d24;
   --primary: #1b1e25;
-  --primary-foreground: #fcfdff;
-  --secondary: #f2f4f7;
-  --secondary-foreground: #1b1e25;
-  --muted: #f2f4f7;
-  /* 6.1:1 on the canvas — the floor for small text. */
-  --muted-foreground: #5b616b;
+  --primary-foreground: #eef2f8;
+  --panel: #e3e9f2;
+  --secondary: #e3e9f2;
+  --secondary-foreground: #1a1d24;
+  --muted: #e3e9f2;
+  /* 7.2:1 on the canvas — the floor for small text. */
+  --muted-foreground: #48505d;
+  --success-surface: #e3f3e9;
+  --warning-surface: #fbf0d9;
+  --destructive-surface: #fbe7ea;
+  --shadow-ink: #1a1d24;
   --accent: #f386a1; /* fill only: 2.2:1, never text */
   --accent-foreground: #1b1e25;
   /* 7.7:1 — the accent as text: active nav, links, the one emphasis per page. */
@@ -118,8 +128,8 @@
   --warning: #945a00; /* 5.5:1 */
   /* 6.4:1 — AA for small text. */
   --destructive: #af2938;
-  --border: #dde0e4;
-  --input: #d5d7dc;
+  --border: #cbd5e1;
+  --input: #bdc8d8;
   --ring: #932b45; /* focus is the one place the accent always appears */
   /*
    * ITEM-149: the gradient language, as three strengths and nothing else.
@@ -175,11 +185,16 @@
   --popover-foreground: #f9fafb;
   --primary: #f9fafb;
   --primary-foreground: #15171c;
+  --panel: #252a33;
   --secondary: #25282f;
   --secondary-foreground: #f9fafb;
   --muted: #25282f;
   /* 9.6:1 on the canvas. */
   --muted-foreground: #babec6;
+  --success-surface: #173326;
+  --warning-surface: #3a2b12;
+  --destructive-surface: #3a1a20;
+  --shadow-ink: #000000;
   --accent: #f386a1;
   --accent-foreground: #15171c;
   /* 9.2:1 — a paler pink, so it reads as ink rather than as a highlight block. */
@@ -247,24 +262,22 @@
   border-radius: var(--radius-chart);
 }
 
+@utility surface-card {
+  box-shadow:
+    0 1px 2px color-mix(in oklab, var(--shadow-ink) 8%, transparent),
+    0 16px 32px -24px color-mix(in oklab, var(--shadow-ink) 38%, transparent);
+}
+
 @utility surface-glow {
   background-image: radial-gradient(120% 90% at 50% -30%, var(--gradient-glow-color), transparent 70%);
 }
 
 @utility surface-wash {
-  background-image: linear-gradient(
-    to bottom,
-    color-mix(in oklab, var(--accent) var(--gradient-wash), transparent),
-    transparent 12rem
-  );
+  background-image: linear-gradient(to bottom, var(--gradient-wash-color), transparent 12rem);
 }
 
 @utility surface-depth {
-  background-image: linear-gradient(
-    to bottom,
-    color-mix(in oklab, var(--foreground) var(--gradient-depth), transparent),
-    transparent
-  );
+  background-image: linear-gradient(to bottom, var(--gradient-depth-color), transparent);
 }
 
 @layer base {
@@ -273,6 +286,12 @@
   }
   body {
     @apply bg-background font-sans text-base text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
   }
   /*
    * Colour belongs to interaction, not to the furniture: a selected string and a

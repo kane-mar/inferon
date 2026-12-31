@@ -23,7 +23,7 @@ export const SectionNav = (props: { menu: DashboardNavEntry[] }) => {
   }
 
   return (
-    <div className="border-t bg-muted/40">
+    <div className="border-t bg-panel/70">
       <nav className="mx-auto max-w-7xl px-3">
         <ul className="flex flex-wrap gap-1 py-1.5 text-sm">
           {section.children.map(child => (
@@ -32,9 +32,9 @@ export const SectionNav = (props: { menu: DashboardNavEntry[] }) => {
                 href={child.href}
                 className={cn(
                   'rounded-md px-2.5 py-1 text-muted-foreground',
-                  'hover:bg-background hover:text-foreground',
+                  'hover:bg-card/70 hover:text-foreground',
                   isCurrent(pathname, child) && `
-                    bg-background font-medium text-foreground shadow-sm
+                    bg-card font-medium text-accent-ink shadow-sm
                   `,
                 )}
               >

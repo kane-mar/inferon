@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kane Mar
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import type { Tone } from '@/libs/reportTone';
 import { Card } from './Card';
 
 /** One named audit finding: what we detect, the headline, and the numbers. */
@@ -12,10 +13,12 @@ export const Finding = (props: {
    */
   description?: string;
   highlight: string;
+  tone?: Tone | 'unset';
   metrics: { label: string; value: string }[];
 }) => (
   <Card
     title={props.title}
+    tone={props.tone}
     action={<span className="text-lg font-semibold tabular-nums">{props.highlight}</span>}
   >
     {props.description && (

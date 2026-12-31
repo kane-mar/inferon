@@ -5,6 +5,7 @@ import type { RepeatReport } from '@/libs/InferonApi';
 import { getTranslations } from 'next-intl/server';
 import { formatInt } from '@/libs/dashboardMetrics';
 import { errorClassKeys } from '@/libs/labels';
+import { metricTone, THRESHOLDS } from '@/libs/reportTone';
 import { Card } from './Card';
 import { Finding } from './Finding';
 import { money } from './money';
@@ -77,6 +78,7 @@ export const AuditCards = async (props: { locale: string; data: AuditData }) => 
       >
         <Finding
           title={t('f1_title')}
+          tone={over?.requests ? 'warn' : undefined}
           highlight={money(over?.savings_est_usd ?? '0')}
           metrics={[
             { label: t('requests'), value: formatInt(over?.requests ?? 0) },
@@ -86,6 +88,7 @@ export const AuditCards = async (props: { locale: string; data: AuditData }) => 
         />
         <Finding
           title={t('f2_title')}
+          tone={misuse?.requests ? 'warn' : undefined}
           highlight={money(misuse?.savings_est_usd ?? '0')}
           metrics={[
             { label: t('requests'), value: formatInt(misuse?.requests ?? 0) },
@@ -95,6 +98,7 @@ export const AuditCards = async (props: { locale: string; data: AuditData }) => 
         />
         <Finding
           title={t('f3_title')}
+          tone={cached?.requests ? 'warn' : undefined}
           highlight={money(cached?.spend_usd ?? '0')}
           metrics={[
             { label: t('requests'), value: formatInt(cached?.requests ?? 0) },
@@ -103,6 +107,7 @@ export const AuditCards = async (props: { locale: string; data: AuditData }) => 
         />
         <Finding
           title={t('f4_title')}
+          tone={Number(data.savings.total) > 0 ? 'good' : undefined}
           highlight={money(data.savings.total)}
           metrics={[
             { label: t('router'), value: money(data.savings.router) },
@@ -122,6 +127,7 @@ export const AuditCards = async (props: { locale: string; data: AuditData }) => 
         />
         <Finding
           title={t('f6_title')}
+          tone={metricTone(data.quality.errorRate, THRESHOLDS.errorRate)}
           highlight={percent(data.quality.errorRate)}
           metrics={[
             { label: t('truncated_rate'), value: percent(data.quality.truncatedRate) },
@@ -139,6 +145,7 @@ export const AuditCards = async (props: { locale: string; data: AuditData }) => 
         <Card
           title={t('f7_title')}
           icon="cost"
+          tone={Number(repeats.wasted_usd) > 0 ? 'warn' : 'good'}
           action={<span className="text-lg font-semibold tabular-nums">{money(repeats.wasted_usd)}</span>}
         >
           <dl className="mt-1 space-y-1.5 text-sm">

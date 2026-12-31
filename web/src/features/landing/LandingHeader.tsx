@@ -21,7 +21,7 @@ export const LandingHeader = () => {
   ];
 
   return (
-    <header className="border-b">
+    <header className="border-b bg-card/70 backdrop-blur-sm">
       <div className="
         mx-auto flex max-w-7xl flex-wrap items-center justify-between px-3 py-4
       "

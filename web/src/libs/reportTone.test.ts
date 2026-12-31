@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it } from 'vitest';
-import { KPI_CARD, KPI_SUBTLE, metricTone, toneGlyphClass, toneText } from './reportTone';
+import { KPI_CARD, KPI_SUBTLE, kpiCardClass, metricTone, toneGlyphClass, toneText } from './reportTone';
 
 describe('metricTone — a value is green when it is good, red when it is not', () => {
   it('treats a lower number as better when the metric is latency', () => {
@@ -32,11 +32,18 @@ describe('metricTone — a value is green when it is good, red when it is not', 
     expect(metricTone(undefined, p50)).toBe('neutral');
   });
 
-  it('leaves the KPI box neutral and lets the value carry the verdict', () => {
-    // ITEM-107: colour is a highlight on the number, never a filled card — five
-    // tinted boxes is decoration and the eye stops seeing "notable".
+  it('raises the KPI box on the canvas', () => {
     expect(KPI_CARD).toContain('bg-card');
+    expect(KPI_CARD).toContain('surface-card');
     expect(KPI_CARD).not.toMatch(/bg-(emerald|amber|red)-/);
+  });
+
+  it('tints the KPI box edge and top for a verdict', () => {
+    expect(kpiCardClass('good')).toContain('from-success-surface');
+    expect(kpiCardClass('warn')).toContain('from-warning-surface');
+    expect(kpiCardClass('bad')).toContain('from-destructive-surface');
+    expect(kpiCardClass('neutral')).toBe('');
+    expect(kpiCardClass(undefined)).toBe('');
   });
 
   it('always greys the label', () => {

@@ -45,7 +45,7 @@ export const Features = () => {
             <div
               key={title}
               className="
-                group rounded-lg border border-border bg-card p-5
+                group rounded-lg border border-border bg-card p-5 surface-card
                 transition-colors
                 hover:border-accent
               "
@@ -58,7 +58,7 @@ export const Features = () => {
                 <CubeIcon />
               </div>
 
-              <div className="mt-3 text-sm font-semibold">
+              <div className="mt-3 font-heading text-base font-semibold">
                 {t(title)}
               </div>
 

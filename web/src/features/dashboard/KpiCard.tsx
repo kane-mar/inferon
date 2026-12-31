@@ -7,6 +7,7 @@ import { trend } from '@/libs/dashboardMetrics';
 import {
   KPI_CARD,
   KPI_SUBTLE,
+  kpiCardClass,
   kpiDeltaClass,
   kpiValueClass,
   toneGlyph,
@@ -51,7 +52,7 @@ export const KpiCard = (props: {
       : ((props.goodWhen ?? 'up') === 'up') === (direction === 'up');
 
   return (
-    <div className={KPI_CARD}>
+    <div className={cn(KPI_CARD, kpiCardClass(props.tone))}>
       <div className="flex items-baseline justify-between gap-2">
         <div className={cn('flex items-center gap-1.5 text-sm font-medium', KPI_SUBTLE)}>
           {props.icon && (

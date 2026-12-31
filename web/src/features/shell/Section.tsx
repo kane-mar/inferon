@@ -29,7 +29,7 @@ export const Section = (props: {
 
         {props.title && (
           <div className="
-            mt-2 text-3xl font-semibold tracking-tight
+            mt-2 font-heading text-3xl font-semibold tracking-tight
             md:text-4xl
           "
           >

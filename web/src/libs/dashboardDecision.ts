@@ -70,6 +70,20 @@ const budgetTone = (config: DecisionInput['config']): VerdictTone => {
   return ratio >= BUDGET_WARN_RATIO ? 'warn' : 'good';
 };
 
+/** The worst verdict in a group: bad beats warn, and a real verdict beats unset. */
+export function worstTone(tones: VerdictTone[]): VerdictTone {
+  if (tones.includes('bad')) {
+    return 'bad';
+  }
+  if (tones.includes('warn')) {
+    return 'warn';
+  }
+  if (tones.includes('good')) {
+    return 'good';
+  }
+  return tones.includes('unset') ? 'unset' : 'neutral';
+}
+
 /** The three safety checks of the verdict strip. */
 export function safetyVerdicts(input: {
   summary: Resolution;

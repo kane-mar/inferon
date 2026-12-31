@@ -16,9 +16,11 @@ rule below is that idea applied.
 
 | Role | Light | Dark | Because |
 |---|---|---|---|
-| Canvas | `#fcfdff` | `#15171c` | The page. Slightly cool, not grey: pure grey is what a page looks like when nobody chose a colour |
-| Card | `#ffffff` | `#1d2026` | The raised surface. Separated from the canvas by a hairline, never by a shadow |
-| Sunken | `#f2f4f7` | `#25282f` | Track of a bar, well of an input. **Not a text background** (see below) |
+| Canvas | `#eef2f8` | `#15171c` | The page. A cool tinted canvas so the white cards read as raised surfaces |
+| Card | `#ffffff` | `#1d2026` | The raised surface: a hairline border plus `surface-card` soft shadow |
+| Panel | `#e3e9f2` | `#252a33` | Card headers, section nav and quiet bands |
+| Sunken | `#e3e9f2` | `#25282f` | Track of a bar, well of an input. **Not a text background** (see below) |
+| Success / warning / danger surface | `#e3f3e9` / `#fbf0d9` / `#fbe7ea` | `#173326` / `#3a2b12` / `#3a1a20` | Section status headers and KPI tint (never text) |
 | Ink | `#1b1e25` | `#f9fafb` | Body text, 16:1 on the canvas |
 | Muted ink | `#5b616b` | `#babec6` | Labels and captions, 6.1:1 on canvas and card |
 | Accent | `#f386a1` | `#f386a1` | The brand pink. **A fill only** (2.2:1): a wash, a rule, a dot |
@@ -38,8 +40,10 @@ something is happening: a selected thing, a focused thing, a failing thing.
 
 - **Interaction**: active nav (15% accent wash), nav hover (8%), table row hover
   (5%), text selection (28%).
-- **Verdict**: a value that breaches a threshold, and its glyph. Never a filled
-  card.
+- **Verdict**: a value that breaches a threshold, its glyph, and the *section's*
+  status surface. A status card carries a tinted header, matching border and a
+  status chip (good/warn/bad); a KPI card tints only its edge and top gradient so
+  the number still dominates. The chip carries a word and a dot, never colour alone.
 - **Charts**: series marks at ≥ 3:1 against the surface.
 - **Nowhere else.** A card is not tinted because it is important; a heading is not
   coloured because it is a heading.
@@ -132,6 +136,8 @@ muted ink instead (5.9:1). Everything else is the reference's own value.
 ## Type
 
 - Scale at the tokens: 13 / 15 / 17px, roomier leading. Nothing renders below 13px.
+- **Headings use Bitter** (`--font-heading`), the slab serif loaded with Inter and
+  JetBrains Mono; body and data stay sans.
 - Mono is for identifiers only. **Labels are sans, sentence case, no tracking**:
   uppercase 12px mono with wide tracking was the least readable combination this
   product ever shipped, and it came back once.
@@ -141,8 +147,9 @@ muted ink instead (5.9:1). Everything else is the reference's own value.
 ## Space and shape
 
 - Rhythm: 6 between sections, 5 inside a card, 4 inside a grid.
-- Elevation by hairline, not shadow. The one shadow is the selected nav tab, where
-  a raised affordance is the point.
+- Elevation: a hairline border plus the soft two-layer `surface-card` shadow; the
+  selected nav tab keeps its own small shadow. Card headers sit on the panel tint
+  (`surface-depth` is the subtle gradient on top).
 - Radius: 8px cards, 6px controls, 4px chips.
 
 ## Motion

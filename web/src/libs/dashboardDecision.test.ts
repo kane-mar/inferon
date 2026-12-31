@@ -3,7 +3,7 @@
 
 import type { KeyRow, ModelRow } from './InferonApi';
 import { describe, expect, it } from 'vitest';
-import { MAX_ACTIONS, nextActions, safetyVerdicts, topDrivers } from './dashboardDecision';
+import { MAX_ACTIONS, nextActions, safetyVerdicts, topDrivers, worstTone } from './dashboardDecision';
 
 const summary = (overrides: Partial<Parameters<typeof nextActions>[0]['summary']> = {}) => ({
   requests: 100,
@@ -329,5 +329,15 @@ describe('topDrivers', () => {
   it('returns nothing when there is no spend', () => {
     expect(topDrivers([model('free', '0')])).toEqual([]);
     expect(topDrivers([])).toEqual([]);
+  });
+});
+
+describe('worstTone', () => {
+  it('prioritises bad, then warn, and ignores unset when a real verdict exists', () => {
+    expect(worstTone(['good', 'unset'])).toBe('good');
+    expect(worstTone(['good', 'warn'])).toBe('warn');
+    expect(worstTone(['warn', 'bad'])).toBe('bad');
+    expect(worstTone(['unset'])).toBe('unset');
+    expect(worstTone([])).toBe('neutral');
   });
 });

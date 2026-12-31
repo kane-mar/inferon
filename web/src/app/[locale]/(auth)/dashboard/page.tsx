@@ -14,7 +14,7 @@ import { reportDays } from '@/features/dashboard/reportWindow';
 import { SpentSavedChart } from '@/features/dashboard/SpentSavedChart';
 import { WindowChip } from '@/features/dashboard/WindowChip';
 import { PageHeader } from '@/features/shell/PageHeader';
-import { nextActions, safetyVerdicts, topDrivers } from '@/libs/dashboardDecision';
+import { nextActions, safetyVerdicts, topDrivers, worstTone } from '@/libs/dashboardDecision';
 import {
   centsToUsd,
   errorRatePct,
@@ -231,6 +231,13 @@ export default async function DashboardIndexPage(props: DashboardIndexPageProps)
   const errorRate = errorRatePct(summary.requests, summary.errors);
   const overall = quality?.overall;
   const passRate = overall?.success_rate ?? null;
+  const safetyTone = worstTone([budgetVerdict.tone, errorVerdict.tone, latencyVerdict.tone]);
+  const qualityTone = overall
+    ? worstTone([
+        metricTone(passRate, THRESHOLDS.okRate),
+        overall.guard_fallback > 0 ? 'warn' : 'good',
+      ])
+    : 'neutral';
   const feed = [...(changes?.timeline ?? [])].slice(0, FEED_LIMIT);
 
   const verdictRow = (
@@ -326,7 +333,12 @@ export default async function DashboardIndexPage(props: DashboardIndexPageProps)
         lg:grid-cols-2
       "
       >
-        <Card title={t('safety')} icon="ok">
+        <Card
+          title={t('safety')}
+          icon="ok"
+          tone={safetyTone}
+          status={t(STATUS_KEY[safetyTone])}
+        >
           {verdictRow(
             t('budget'),
             config && config.budget_limit_cents > 0
@@ -351,7 +363,12 @@ export default async function DashboardIndexPage(props: DashboardIndexPageProps)
           )}
         </Card>
 
-        <Card title={t('quality_title')} icon="quality">
+        <Card
+          title={t('quality_title')}
+          icon="quality"
+          tone={qualityTone}
+          status={t(STATUS_KEY[qualityTone])}
+        >
           {overall
             ? (
                 <>
@@ -374,7 +391,12 @@ export default async function DashboardIndexPage(props: DashboardIndexPageProps)
       </div>
 
       <div className="mt-6">
-        <Card title={t('next_title')} icon="warning">
+        <Card
+          title={t('next_title')}
+          icon="warning"
+          tone={actions.length === 0 ? 'good' : 'warn'}
+          status={actions.length === 0 ? t('status_good') : t('attention')}
+        >
           {actions.length === 0
             ? <Empty label={t('next_none')} />
             : (

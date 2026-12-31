@@ -20,11 +20,24 @@ export type MetricSpec = {
 };
 
 /**
- * The KPI box is always the neutral surface. Colour is a highlight on the value
- * (and the icon beside it), never a filled card: five coloured boxes is
- * decoration, and the eye stops telling "notable" from "normal".
+ * The KPI box is raised on the canvas. A verdict tints its border and the top of
+ * the card, so a bad or warning measure is obvious before the number is read;
+ * neutral stays the plain card.
  */
-export const KPI_CARD = 'rounded-lg border bg-card p-5 text-card-foreground';
+export const KPI_CARD = 'rounded-lg border bg-card p-5 text-card-foreground surface-card';
+
+export const kpiCardClass = (tone: Tone | undefined): string => {
+  switch (tone) {
+    case 'good':
+      return 'border-success/35 bg-linear-to-b from-success-surface to-card';
+    case 'warn':
+      return 'border-warning/40 bg-linear-to-b from-warning-surface to-card';
+    case 'bad':
+      return 'border-destructive/40 bg-linear-to-b from-destructive-surface to-card';
+    default:
+      return '';
+  }
+};
 
 /**
  * The value's colour: a warning or a failure stands out; a healthy number is the
