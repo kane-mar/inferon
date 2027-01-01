@@ -1,5 +1,17 @@
 # Refinement Log
 
+## 2026-12-31 — front-loaded value captured as the pullable slice (ITEM-162..165)
+
+PO direction after the alignment review: Inferon's value is back-loaded (signup →
+provider → SDK → traffic → first finding), which is too high a wall for external users.
+Four vertical slices captured at the top of the backlog, in order: **ITEM-162** public
+sample audit + instant savings estimator before signup; **ITEM-163** never show an empty
+workspace — pre-traffic tailored estimate and labelled preview; **ITEM-164** one-click
+test request with immediate recorded cost and single-request findings; **ITEM-165**
+first-party activation funnel and time-to-first-value operator view. The estimator math is
+one shared pure function; estimates stay visibly separate from recorded cost. Gated
+OmniRouting/distillation work stays untouched.
+
 ## 2026-12-30 — ITEM-160 delivered: agent-loop and repeated-call waste detector
 
 The last gap in the cost-audit menu: identical calls repeated inside a short window are

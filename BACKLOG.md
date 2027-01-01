@@ -8,6 +8,10 @@ Delivered: Slice 1 (ingress + tenant auth + telemetry + cost-leak dashboard — 
 
 **Positioning (2026-10-30).** The defensible edge is not routing or cost charts — those are commodities. It is closing the loop between production consumption and private asset generation: a sub-millisecond proxy that lints runaway prompt tokens **in flight** and quietly turns verified traffic into deduplicated JSONL datasets by task signature, then routes to a distilled adapter. The claim, the measured current state and the gap between them are recorded in `wiki/llm-inference/inferon-differentiation-gaps.md`; ITEM-085..100 close it.
 
+**2026-12-31 — front-loaded value.** Attracting external users requires showing the value
+before signup and before traffic: a public sample audit and instant estimate, a pre-traffic
+workspace preview, recorded proof on the first request, and funnel measurement (ITEM-162..165).
+
 Project decisions that shape this backlog (see `wiki/llm-inference/inferon-project-direction.md`): Docker everywhere (deployment unit = image), Postgres for telemetry/control plane, working name **inferon**, default AI **DeepSeek**, toolchain **Rust + bash only** (no Python, no Ruby — SQL migrations unaffected).
 
 ## Backlog (one ranked list)
@@ -24,6 +28,10 @@ Ranked by value then effort; the gated block sits at the bottom of this same lis
 
 | ID | Title | Type | Status |
 |----|-------|------|--------|
+| ITEM-162 | Front-load the value: public sample audit and instant savings estimator | feature | **captured 2026-12-31** — value before signup: an unauthenticated `/demo` renders the seven audit findings from a clearly labelled sample workspace, and an instant estimator turns monthly spend + model + workload mix into estimated recoverable USD by lever, with assumptions and an "estimate, not recorded cost" label. Entry point on the landing page; pure estimator tests; no tenant data. See item file |
+| ITEM-163 | Never show an empty workspace: pre-traffic estimate and preview | feature | **captured 2026-12-31** — value before traffic: a zero-trace workspace asks for expected monthly spend + provider/model and shows a tailored estimated recovery, top three controls and a labelled sample/projected overview instead of zeros; replaced automatically by real data after the first trace. Reuses the ITEM-162 estimator; no preview data in real totals or public reports |
+| ITEM-164 | Prove value on the first request: one-click test and immediate findings | feature | **captured 2026-12-31** — recorded proof in a minute: after a provider is connected, send one capped test completion through the real proxy path, then show its recorded cost/model/latency and the single-request findings/actions; multi-call findings show collecting data, not false recorded findings. Normal trace attribution, provider failures shown honestly |
+| ITEM-165 | Measure time to first value: activation funnel and operator view | improvement | **captured 2026-12-31** — measure what the front-loading changes: privacy-safe first-party funnel events (landing → demo/estimate → signup → provider → first request → first finding → first action) and an operator-only view of step conversion and median time to first value; no prompt/PII, derive from existing tables where possible |
 | **— gated below this line —** | | | |
 | ITEM-076 | OmniRouting: adapter training, gold-set gate and hot swap | feature | **slice 1 done (2026-10-26)** — job lifecycle (`claim`/`set_state`, exclusive) + `Trainer`/`Gate`/`Promoter` seams + `process_one` (6 tests). Remains, gated on Slice 3 infra: the real trainer, gold-set corpus and `load_lora_adapter` promoter |
 | ITEM-032 | OmniRouting: multi-tenant PagedLoRA serving | feature | **staged** — unpark = backlog order; GPU economics err to most performant model (PO 2026-09-05) |
@@ -161,32 +169,21 @@ Decisions, not unfinished work — each with the reason it will not be built.
 | ITEM-075 | Edge serves the local provider's own models | feature | **retired (2026-11-01)** — superseded by ITEM-083 (self-hosted full stack) and ITEM-051/077 (a reachable on-prem model as a `local` provider). The node could not be a controller: prompts never left it, so datasets, eval and adaptation were impossible there, and its budget/limits were a stale cloud snapshot (9 of 17 synced config fields were even parsed). One data plane, two deployment shapes — see `wiki/llm-inference/customer-hosted-llms.md` |
 
 
-_Last updated: 2026-11-07 (00:00 AEST) — the pullable region is empty. The guide suite
-(ITEM-116..121, 29 published pages) and every defect its evidence produced (ITEM-123,
-127, 128, 129) are delivered and live. What remains is PO work: pick the docs host
-(ITEM-112 is built and checked in CI), re-decide ITEM-029, and put the product in front
-of an external developer. The gated block is untouched. The legibility pass (ITEM-124) and
-the self-explaining screens (ITEM-125) are delivered and live, and the review turned up
-a broken page: Datasets answered `500` on any workspace with a request that had no
-system prompt (ITEM-126, fixed). The guide suite ships in slices: ITEM-116 (skeleton +
-getting started) and ITEM-117 (access and routing troubleshooting) are live, 118–121
-remain, and the refusals they describe now name themselves (ITEM-123). The docs site
-builds (`mkdocs build --strict`, CI artifact) and waits only on the host choice. Live checks keep producing work: ITEM-122 (a false statement in the Providers
-empty state) and ITEM-123 (a refusal the dashboard cannot show or name) both came
-from verifying a page. ITEM-112's host choice is back with the PO — Cloudflare was
-removed and Netlify is the recommendation. Same form: one ranked list, gated at its
+_Last updated: 2026-12-31 — front-loaded value is the pullable slice (ITEM-162
+public sample audit + instant estimator, ITEM-163 pre-traffic workspace preview, ITEM-164
+one-click first-request proof, ITEM-165 activation funnel). ITEM-160 (repeat/loop waste)
+and ITEM-159 (statement) are delivered and live; ITEM-161, ITEM-112 and ITEM-156..158 are
+also delivered. The gated block is unchanged. Same form: one ranked list, gated at its
 bottom, then delivered history, then retired items._
 
-**Pullable, in order:** ITEM-127 (the gateway-time claim the dashboard contradicts),
-then the guide slices ITEM-118 → 121. ITEM-112 has nothing left to build — the site builds, is
-checked in CI and is attached to any host as an artifact — so it waits on the PO's
-host choice alone.
+**Pullable, in order:** ITEM-162 → ITEM-163 → ITEM-164 → ITEM-165. ITEM-163 reuses the
+ITEM-162 estimator and hands off to ITEM-164; ITEM-165 measures the funnel.
 
 **PO action (not a build item):** the goal's first clause — put it in front of
-**real external developers** — has no open item. ITEM-018 closed on dogfooding
-(2026-10-12), and the live cloud still has one human user across two tenants (one
-is the smoke tenant). Either name a developer and hand them a key, or re-scope the
-goal's first clause; until then nothing in the pullable list advances it.
+**real external developers** — still has zero external users (live: one human user across
+two tenants, one is the smoke tenant). ITEM-162..164 are the build path to change that by
+showing value before signup and on the first request; ITEM-165 measures activation.
+Onboarding the first external developer remains a PO-led step.
 
 **Gated, and why:**
 - **076 / 032** (OmniRouting trainer, PagedLoRA serving) need Slice 3 GPU infra.
