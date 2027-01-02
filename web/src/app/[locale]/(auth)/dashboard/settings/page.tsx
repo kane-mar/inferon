@@ -10,6 +10,7 @@ import { MembersPanel } from '@/features/dashboard/MembersPanel';
 import { WebhooksPanel } from '@/features/dashboard/WebhooksPanel';
 import { Onboarding } from '@/features/onboarding/Onboarding';
 import { DEFAULT_MODEL } from '@/features/onboarding/snippets';
+import { TestRequest } from '@/features/onboarding/TestRequest';
 import { PageHeader } from '@/features/shell/PageHeader';
 import { Link } from '@/libs/I18nNavigation';
 import { InferonApi } from '@/libs/InferonApi';
@@ -52,9 +53,10 @@ export default async function SettingsPage(props: {
   const t = await getTranslations({ locale, namespace: 'SettingsPage' });
 
   const api = InferonApi.fromEnv();
-  const [summary, models, keysData, membersData, webhooksData] = await Promise.all([
+  const [summary, models, providersData, keysData, membersData, webhooksData] = await Promise.all([
     api.summary(30, 0, session.cookie),
     api.models(session.cookie),
+    api.providers(session.cookie),
     api.keys(session.cookie),
     api.members(session.cookie),
     api.webhooks(session.cookie),
@@ -116,6 +118,11 @@ export default async function SettingsPage(props: {
               defaultModel={defaultModel}
               labels={labels}
             />
+            {providersData.role === 'owner' && providersData.providers.length > 0 && (
+              <div className="mt-5 border-t pt-4">
+                <TestRequest />
+              </div>
+            )}
           </Card>
 
           <Card id="keys" title={t('keys_title')} icon="lock">

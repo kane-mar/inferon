@@ -156,6 +156,91 @@ pub async fn operator_activation(
         Err(e) => return db_err(e),
     };
 
+    // ITEM-165: the front-loaded value funnel — public beacons + tenant milestones.
+    let events: (i64, i64, i64, i64) = match sqlx::query_as(
+        "SELECT
+            COUNT(DISTINCT visitor_id) FILTER (WHERE event = 'landing_view'
+                AND occurred_at >= NOW() - $1 * INTERVAL '1 day'),
+            COUNT(DISTINCT visitor_id) FILTER (WHERE event = 'demo_view'
+                AND occurred_at >= NOW() - $1 * INTERVAL '1 day'),
+            COUNT(*) FILTER (WHERE event = 'estimate_submit'
+                AND occurred_at >= NOW() - $1 * INTERVAL '1 day'),
+            COUNT(*) FILTER (WHERE event = 'finding_viewed'
+                AND occurred_at >= NOW() - $1 * INTERVAL '1 day')
+         FROM funnel_events",
+    )
+    .bind(days)
+    .fetch_one(&state.db)
+    .await
+    {
+        Ok(row) => row,
+        Err(e) => return db_err(e),
+    };
+
+    // Time to first value, only for human-owned workspaces (the smoke tenant has
+    // no member and is not counted as an external user).
+    let time_to_value: (i64, Option<f64>, Option<f64>, Option<f64>, i64) = match sqlx::query_as(
+        "WITH cohort AS (
+            SELECT t.id, t.created_at FROM tenants t
+             WHERE t.created_at >= NOW() - $1 * INTERVAL '1 day'
+               AND EXISTS (SELECT 1 FROM tenant_members m WHERE m.tenant_id = t.id)
+         )
+         SELECT
+            COUNT(*) FILTER (WHERE r.request_at IS NOT NULL)::bigint,
+            (PERCENTILE_CONT(0.5) WITHIN GROUP (
+                ORDER BY EXTRACT(EPOCH FROM (r.request_at - c.created_at)))
+             FILTER (WHERE r.request_at IS NOT NULL))::float8,
+            (PERCENTILE_CONT(0.5) WITHIN GROUP (
+                ORDER BY EXTRACT(EPOCH FROM (r.request_at - p.provider_at)))
+             FILTER (WHERE r.request_at IS NOT NULL AND p.provider_at IS NOT NULL))::float8,
+            (PERCENTILE_CONT(0.5) WITHIN GROUP (
+                ORDER BY EXTRACT(EPOCH FROM (v.viewed_at - c.created_at)))
+             FILTER (WHERE v.viewed_at IS NOT NULL))::float8,
+            COUNT(*) FILTER (WHERE a.action_at IS NOT NULL)::bigint
+         FROM cohort c
+         LEFT JOIN (SELECT tenant_id, MIN(created_at) AS request_at FROM traces GROUP BY 1) r
+                ON r.tenant_id = c.id
+         LEFT JOIN (SELECT tenant_id, MIN(created_at) AS provider_at FROM providers GROUP BY 1) p
+                ON p.tenant_id = c.id
+         LEFT JOIN (SELECT tenant_id, MIN(occurred_at) AS viewed_at FROM funnel_events
+                     WHERE event = 'finding_viewed' GROUP BY 1) v
+                ON v.tenant_id = c.id
+         LEFT JOIN (SELECT tenant_id, MIN(created_at) AS action_at FROM config_audit GROUP BY 1) a
+                ON a.tenant_id = c.id",
+    )
+    .bind(days)
+    .fetch_one(&state.db)
+    .await
+    {
+        Ok(row) => row,
+        Err(e) => return db_err(e),
+    };
+
+    let unowned: (i64,) = match sqlx::query_as(
+        "SELECT COUNT(*) FROM tenants t
+          WHERE t.created_at >= NOW() - $1 * INTERVAL '1 day'
+            AND NOT EXISTS (SELECT 1 FROM tenant_members m WHERE m.tenant_id = t.id)",
+    )
+    .bind(days)
+    .fetch_one(&state.db)
+    .await
+    {
+        Ok(row) => row,
+        Err(e) => return db_err(e),
+    };
+
+    let value_funnel = crate::funnel::FunnelCounts {
+        landing_views: events.0,
+        demo_views: events.1,
+        estimate_submits: events.2,
+        signups: signups.0,
+        created_provider: funnel.1,
+        first_request: funnel.2,
+        finding_views: events.3,
+        first_actions: time_to_value.4,
+    }
+    .to_json();
+
     let per_tenant = rate(requests, active_tenants);
     let per_key = rate(requests, active_keys);
     json_ok(json!({
@@ -180,6 +265,15 @@ pub async fn operator_activation(
             "first_request": funnel.2,
             "returned": funnel.3,
         },
+        "value_funnel": value_funnel,
+        "time_to_value": {
+            "workspaces": time_to_value.0,
+            "signup_to_request_secs": time_to_value.1,
+            "provider_to_request_secs": time_to_value.2,
+            "signup_to_finding_secs": time_to_value.3,
+            "first_actions": time_to_value.4,
+        },
+        "excluded_unowned_tenants": unowned.0,
     }))
 }
 

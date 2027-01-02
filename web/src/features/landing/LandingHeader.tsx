@@ -17,6 +17,7 @@ export const LandingHeader = () => {
 
   const menu = [
     { href: '/#features', label: t('features') },
+    { href: '/demo', label: t('demo') },
     { href: REPOSITORY, label: t('source') },
   ];
 

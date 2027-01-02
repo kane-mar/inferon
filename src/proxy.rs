@@ -158,11 +158,6 @@ pub(crate) async fn proxy_chat_completions(
     State(state): State<Arc<AppState>>,
     req: Request,
 ) -> Response {
-    let _in_flight = crate::metrics::request_started();
-    // One clock for the whole request: `started` is both the trace's duration
-    // basis and the split point for the proxy's own pre-upstream time.
-    let started = Instant::now();
-    let mut stages = crate::stages::Stages::new();
     let tenant = match authenticate(&state, req.headers()).await {
         Ok(Some(tenant)) => tenant,
         Ok(None) => {
@@ -181,6 +176,22 @@ pub(crate) async fn proxy_chat_completions(
             );
         }
     };
+    proxy_for_tenant(state, tenant, req).await
+}
+
+/// The proxy path for an already-authenticated tenant. The dashboard's
+/// onboarding test request uses this so its call is a real trace — no second
+/// inference path and no special write path.
+pub(crate) async fn proxy_for_tenant(
+    state: Arc<AppState>,
+    tenant: Tenant,
+    req: Request,
+) -> Response {
+    let _in_flight = crate::metrics::request_started();
+    // One clock for the whole request: `started` is both the trace's duration
+    // basis and the split point for the proxy's own pre-upstream time.
+    let started = Instant::now();
+    let mut stages = crate::stages::Stages::new();
     let tenant_id = tenant.id;
     // ITEM-092: named stage timing, logged at debug level — a regression says
     // which stage, not just "the proxy got slower".

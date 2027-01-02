@@ -47,6 +47,7 @@ pub mod config_audit;
 pub mod cost;
 pub mod datasets;
 pub mod evolution;
+pub mod funnel;
 pub mod guard;
 pub mod heatmap;
 pub mod hotpath;
@@ -79,6 +80,7 @@ pub mod translate;
 pub mod clock;
 pub mod embed;
 pub mod errors;
+pub mod estimator;
 pub mod eval;
 pub mod metrics;
 pub mod secret;
@@ -243,6 +245,9 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route("/v1/dashboard/api/by-provider", get(dashboard::by_provider))
         .route("/v1/dashboard/api/by-key", get(dashboard::by_key))
         .route("/v1/public/audit/:token", get(audit::public_report))
+        .route("/v1/public/estimate", get(estimator::public_estimate))
+        .route("/v1/public/events", post(dashboard::public_event))
+        .route("/v1/public/pricing", get(estimator::public_pricing))
         .route(
             "/v1/public/savings/statement/:token",
             get(dashboard::public_savings_statement),
@@ -254,6 +259,11 @@ pub fn build_router(state: Arc<AppState>) -> Router {
         .route(
             "/v1/dashboard/api/savings/baseline",
             get(dashboard::tenant_savings_baseline).post(dashboard::tenant_savings_baseline_lock),
+        )
+        .route("/v1/dashboard/api/events", post(dashboard::tenant_event))
+        .route(
+            "/v1/dashboard/api/onboarding/test-request",
+            post(dashboard::onboarding_test_request),
         )
         .route(
             "/v1/dashboard/api/audit/shares",

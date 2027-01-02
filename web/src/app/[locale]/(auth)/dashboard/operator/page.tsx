@@ -167,6 +167,73 @@ export default async function OperatorPage(props: OperatorPageProps) {
         lg:grid-cols-2
       "
       >
+        <Card title={t('value_funnel')} icon="activity">
+          <ul className="text-sm">
+            {([
+              [t('landing_views'), activation.value_funnel.counts.landing_views, null],
+              [t('demo_views'), activation.value_funnel.counts.demo_views, activation.value_funnel.rates.demo_per_view],
+              [t('estimate_submits'), activation.value_funnel.counts.estimate_submits, activation.value_funnel.rates.estimate_per_demo],
+              [t('signups'), activation.value_funnel.counts.signups, null],
+              [t('created_provider'), activation.value_funnel.counts.created_provider, activation.value_funnel.rates.provider_per_signup],
+              [t('first_request'), activation.value_funnel.counts.first_request, activation.value_funnel.rates.request_per_provider],
+              [t('finding_views'), activation.value_funnel.counts.finding_views, activation.value_funnel.rates.finding_per_request],
+              [t('first_actions'), activation.value_funnel.counts.first_actions, activation.value_funnel.rates.action_per_finding],
+            ] as const).map(([label, count, rate]) => (
+              <li
+                key={label}
+                className="
+                  flex justify-between border-b py-2
+                  last:border-0
+                "
+              >
+                <span className="text-muted-foreground">{label}</span>
+                <span className="tabular-nums">
+                  {count}
+                  {rate != null && (
+                    <span className="ml-2 text-muted-foreground">{`${Math.round(rate * 100)}%`}</span>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-muted-foreground">
+            {`${t('excluded_tenants')}: ${activation.excluded_unowned_tenants}`}
+          </p>
+        </Card>
+
+        <Card title={t('time_to_value')} icon="latency">
+          {activation.time_to_value.workspaces === 0
+            ? <Empty label={t('no_value_data')} />
+            : (
+                <ul className="text-sm">
+                  {([
+                    [t('signup_to_request'), activation.time_to_value.signup_to_request_secs],
+                    [t('provider_to_request'), activation.time_to_value.provider_to_request_secs],
+                    [t('signup_to_finding'), activation.time_to_value.signup_to_finding_secs],
+                  ] as const).map(([label, secs]) => (
+                    <li
+                      key={label}
+                      className="
+                        flex justify-between border-b py-2
+                        last:border-0
+                      "
+                    >
+                      <span className="text-muted-foreground">{label}</span>
+                      <span className="tabular-nums">
+                        {secs == null ? '—' : `${Math.round(secs)} s`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+        </Card>
+      </div>
+
+      <div className="
+        mt-4 grid grid-cols-1 gap-4
+        lg:grid-cols-2
+      "
+      >
         <Card title={t('tenants')} icon="store">
           {tenants.tenants.length === 0
             ? (

@@ -7,6 +7,7 @@ import { AuthLink } from '@/components/AuthLink';
 import { badgeVariants } from '@/components/ui/badgeVariants';
 import { buttonVariants } from '@/components/ui/buttonVariants';
 import { Section } from '@/features/shell/Section';
+import { Link } from '@/libs/I18nNavigation';
 
 const REPOSITORY = 'https://github.com/kane-mar/inferon';
 
@@ -85,6 +86,15 @@ export const Hero = () => {
           <GitHubLogoIcon className="mr-2 size-5" />
           {t('secondary_button')}
         </a>
+      </div>
+
+      <div className="mt-5 flex flex-wrap justify-center gap-3">
+        <Link href="/demo#estimate" className={buttonVariants({ variant: 'outline' })}>
+          {t('estimate_button')}
+        </Link>
+        <Link href="/demo#sample" className={buttonVariants({ variant: 'outline' })}>
+          {t('demo_button')}
+        </Link>
       </div>
 
       <div className="

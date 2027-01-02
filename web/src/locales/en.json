@@ -8,7 +8,8 @@
     "dashboard": "Dashboard",
     "features": "Features",
     "source": "Source",
-    "menu": "Menu"
+    "menu": "Menu",
+    "demo": "Demo"
   },
   "LocaleSwitcher": {
     "button_label": "Change language"
@@ -18,7 +19,9 @@
     "title": "Know what every AI request <important>really costs</important>.",
     "description": "Inferon LLMOps sits between your app and the AI providers. It measures each request, protects your budget and moves traffic to cheaper models: and your current OpenAI client keeps working unchanged.",
     "primary_button": "Sign in with GitHub",
-    "secondary_button": "View source"
+    "secondary_button": "View source",
+    "demo_button": "See a sample audit",
+    "estimate_button": "Estimate my savings"
   },
   "Features": {
     "section_subtitle": "Features",
@@ -347,7 +350,19 @@
     "kind_breaker_cleared": "Breaker cleared",
     "kind_breaker_half_open": "Breaker half-open",
     "kind_config_change": "Setting changed",
-    "kind_routing_event": "Routing"
+    "kind_routing_event": "Routing",
+    "value_funnel": "Value funnel",
+    "landing_views": "Landing views",
+    "demo_views": "Demo views",
+    "estimate_submits": "Estimates submitted",
+    "finding_views": "Finding views",
+    "first_actions": "First actions",
+    "excluded_tenants": "Excluded unowned workspaces",
+    "time_to_value": "Time to first value",
+    "signup_to_request": "Sign-up → first request",
+    "provider_to_request": "Provider → first request",
+    "signup_to_finding": "Sign-up → finding",
+    "no_value_data": "No front-loaded value data yet"
   },
   "ProvidersPage": {
     "title_bar": "Providers",
@@ -920,5 +935,71 @@
     "tokens": "Tokens",
     "ttft": "TTFT",
     "errors": "Errors"
+  },
+  "DemoPage": {
+    "meta_title": "Inferon LLMOps demo",
+    "meta_description": "A sample cost audit and instant savings estimate for LLM traffic.",
+    "title": "See the value before you connect",
+    "subtitle": "Seven findings from example traffic",
+    "sample_badge": "Sample workspace · example data",
+    "sample_title": "Sample audit",
+    "next_title": "What we would fix first",
+    "next_1": "Move simple calls to the cheaper tier",
+    "next_2": "Keep prompts stable so they cache",
+    "next_3": "Stop repeated calls and loops",
+    "estimate_title": "Estimate my savings",
+    "cta": "Try on your traffic",
+    "open_dashboard": "Open the dashboard"
+  },
+  "Estimator": {
+    "spend_label": "Monthly spend (USD)",
+    "model_label": "Dominant model",
+    "mix_label": "Workload mix",
+    "mix_small": "Small prompts",
+    "mix_mixed": "Mixed",
+    "mix_tool_heavy": "Tool heavy",
+    "show_estimate": "Show estimate",
+    "monthly_recovery": "Estimated monthly recovery",
+    "annual_recovery": "Estimated annual recovery",
+    "estimate_note": "Estimate, not recorded cost",
+    "estimate_error": "Could not calculate that estimate",
+    "assumption_1": "Uses public list prices",
+    "assumption_2": "Assumes steady workload and model mix",
+    "assumption_3": "Actual savings depend on your traffic",
+    "lever_tier_pair": "Tier pairs",
+    "lever_caching": "Caching",
+    "lever_pruning": "Pruning",
+    "lever_local": "Local models",
+    "lever_repeats": "Repeated calls"
+  },
+  "PreTraffic": {
+    "estimate_title": "Estimated recovery",
+    "subtitle": "Value before you send traffic",
+    "connect_provider": "Connect a provider",
+    "settings_link": "Connect your SDK",
+    "preview_title": "Sample findings",
+    "preview_badge": "Sample workspace · example data",
+    "preview_over": "Cheaper tier fits simple calls",
+    "preview_misuse": "Plain text on a frontier model",
+    "preview_repeats": "Repeated calls and loops",
+    "preview_link": "See the full sample audit",
+    "top_controls": "Top three controls"
+  },
+  "TestRequest": {
+    "send": "Send a test request",
+    "sending": "Sending…",
+    "failed": "Test request failed",
+    "recorded": "Recorded cost",
+    "model": "Model",
+    "latency": "Latency",
+    "tokens": "Prompt / completion",
+    "finding_cheaper": "Cheaper tier fits this call",
+    "suggested": "Suggested model",
+    "per_1000": "saved per 1,000 calls",
+    "no_single_finding": "No single-call finding",
+    "collecting_repeats": "Repeated calls",
+    "collecting_cache": "Cache: collecting data",
+    "calls_left": "{count} calls to go",
+    "open_dashboard": "Open the dashboard"
   }
 }

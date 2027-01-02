@@ -2328,3 +2328,58 @@ async fn the_repeat_finding_is_scoped_and_only_an_owner_changes_its_settings() {
         .unwrap();
     assert_eq!(refused.status(), axum::http::StatusCode::FORBIDDEN);
 }
+
+/// ITEM-164: the onboarding test request is session-scoped and owner-only.
+#[tokio::test]
+async fn the_onboarding_test_request_is_session_scoped_and_owner_only() {
+    let anonymous = crate::build_router(dashboard_state())
+        .oneshot(post("/v1/dashboard/api/onboarding/test-request", None, "{}"))
+        .await
+        .unwrap();
+    assert_eq!(anonymous.status(), axum::http::StatusCode::UNAUTHORIZED);
+
+    let (member_state, member) = tenant_role_session("member").await;
+    let refused = crate::build_router(member_state)
+        .oneshot(post_with_cookie(
+            "/v1/dashboard/api/onboarding/test-request",
+            &member,
+            "{}",
+        ))
+        .await
+        .unwrap();
+    assert_eq!(refused.status(), axum::http::StatusCode::FORBIDDEN);
+}
+
+/// ITEM-165: public beacons validate without touching the DB; tenant events need a session.
+#[tokio::test]
+async fn funnel_events_validate_and_tenant_events_need_a_session() {
+    let invalid = crate::build_router(dashboard_state())
+        .oneshot(post(
+            "/v1/public/events",
+            None,
+            r#"{"event":"nope","visitor_id":"visitor-1234"}"#,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(invalid.status(), axum::http::StatusCode::BAD_REQUEST);
+
+    let bad_visitor = crate::build_router(dashboard_state())
+        .oneshot(post(
+            "/v1/public/events",
+            None,
+            r#"{"event":"landing_view","visitor_id":"x"}"#,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(bad_visitor.status(), axum::http::StatusCode::BAD_REQUEST);
+
+    let anonymous = crate::build_router(dashboard_state())
+        .oneshot(post(
+            "/v1/dashboard/api/events",
+            None,
+            r#"{"event":"finding_viewed"}"#,
+        ))
+        .await
+        .unwrap();
+    assert_eq!(anonymous.status(), axum::http::StatusCode::UNAUTHORIZED);
+}

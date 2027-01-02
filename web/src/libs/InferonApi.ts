@@ -462,6 +462,58 @@ export type AuditShare = {
 export type AuditShares = { shares: AuditShare[] };
 
 /** The public read model behind a shared audit link. */
+export type TestRequestFinding = {
+  kind: 'cheaper_tier';
+  suggested_model: string;
+  saved_per_call_usd: string;
+  saved_per_1000_calls_usd: string;
+};
+
+export type TestRequestCollecting = {
+  kind: 'repeats' | 'cache';
+  remaining: number | null;
+};
+
+export type TestRequestTrace = {
+  id: string;
+  model: string;
+  prompt_tokens: number;
+  completion_tokens: number;
+  cost_usd: string;
+  latency_ms: number;
+  ttft_ms: number | null;
+};
+
+export type TestRequestResult
+  = | {
+    ok: true;
+    trace: TestRequestTrace;
+    findings: TestRequestFinding[];
+    collecting: TestRequestCollecting[];
+  }
+  | { ok: false; status: number; error: string };
+
+export type PublicPricingModel = {
+  id: string;
+  input_usd_per_million: string;
+  output_usd_per_million: string;
+  priced: boolean;
+};
+
+export type PublicPricing = { models: PublicPricingModel[] };
+
+export type EstimateLever = 'tier_pair' | 'caching' | 'pruning' | 'local' | 'repeats';
+
+export type SavingsEstimate = {
+  estimate: true;
+  monthly_spend_usd: string;
+  model: string;
+  mix: string;
+  monthly_recoverable_usd: string;
+  annual_recoverable_usd: string;
+  levers: Record<EstimateLever, string>;
+};
+
 export type PublicAudit = {
   window_days: number;
   summary: {
@@ -883,6 +935,27 @@ export type OperatorActivation = {
     first_request: number;
     returned: number;
   };
+  value_funnel: {
+    counts: {
+      landing_views: number;
+      demo_views: number;
+      estimate_submits: number;
+      signups: number;
+      created_provider: number;
+      first_request: number;
+      finding_views: number;
+      first_actions: number;
+    };
+    rates: Record<string, number | null>;
+  };
+  time_to_value: {
+    workspaces: number;
+    signup_to_request_secs: number | null;
+    provider_to_request_secs: number | null;
+    signup_to_finding_secs: number | null;
+    first_actions: number;
+  };
+  excluded_unowned_tenants: number;
 };
 
 export type OperatorTenants = { tenants: OperatorTenantRow[]; window_days: number };
@@ -1289,6 +1362,42 @@ export class InferonApi {
 
   revokeAuditShare(id: string, cookie?: string): Promise<{ id: string; revoked: boolean }> {
     return this.request('POST', `/v1/dashboard/api/audit/shares/${id}/revoke`, {}, { cookie });
+  }
+
+  publicEvent(event: string, visitorId: string): Promise<{ ok: boolean }> {
+    return this.request('POST', '/v1/public/events', { event, visitor_id: visitorId });
+  }
+
+  tenantEvent(event: string): Promise<{ ok: boolean }> {
+    return this.request('POST', '/v1/dashboard/api/events', { event });
+  }
+
+  onboardingTestRequest(cookie?: string): Promise<TestRequestResult> {
+    return this.request<TestRequestResult>(
+      'POST',
+      '/v1/dashboard/api/onboarding/test-request',
+      {},
+      { cookie },
+    );
+  }
+
+  publicPricing(): Promise<PublicPricing> {
+    return this.request<PublicPricing>('GET', '/v1/public/pricing');
+  }
+
+  publicEstimate(params: { monthly_spend?: string; model?: string; mix?: string }): Promise<SavingsEstimate> {
+    const query = new URLSearchParams();
+    if (params.monthly_spend) {
+      query.set('monthly_spend', params.monthly_spend);
+    }
+    if (params.model) {
+      query.set('model', params.model);
+    }
+    if (params.mix) {
+      query.set('mix', params.mix);
+    }
+    const suffix = query.toString() ? `?${query.toString()}` : '';
+    return this.request<SavingsEstimate>('GET', `/v1/public/estimate${suffix}`);
   }
 
   publicAudit(token: string, days = 30): Promise<PublicAudit> {

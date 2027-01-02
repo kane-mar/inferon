@@ -3,6 +3,7 @@
 
 import type { Metadata } from 'next';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { FunnelBeacon } from '@/features/demo/FunnelBeacon';
 import { CTA } from '@/features/landing/CTA';
 import { Features } from '@/features/landing/Features';
 import { Hero } from '@/features/landing/Hero';
@@ -32,6 +33,7 @@ export default async function Index(props: IndexProps) {
 
   return (
     <>
+      <FunnelBeacon event="landing_view" />
       <LandingHeader />
       <Hero />
       <Features />

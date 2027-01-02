@@ -13,6 +13,9 @@ import { ShareBar } from '@/features/dashboard/OutcomeBar';
 import { reportDays } from '@/features/dashboard/reportWindow';
 import { SpentSavedChart } from '@/features/dashboard/SpentSavedChart';
 import { WindowChip } from '@/features/dashboard/WindowChip';
+import { FALLBACK_MODELS, resolveEstimateParams } from '@/features/demo/estimatorParams';
+import { showsPreTraffic } from '@/features/onboarding/preTraffic';
+import { PreTrafficValue } from '@/features/onboarding/PreTrafficValue';
 import { PageHeader } from '@/features/shell/PageHeader';
 import { nextActions, safetyVerdicts, topDrivers, worstTone } from '@/libs/dashboardDecision';
 import {
@@ -130,7 +133,7 @@ const ctaKey = (action: NextAction): CtaKey => {
 
 type DashboardIndexPageProps = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ days?: string }>;
+  searchParams: Promise<{ days?: string; monthly_spend?: string; model?: string; mix?: string }>;
 };
 
 /**
@@ -151,7 +154,8 @@ export default async function DashboardIndexPage(props: DashboardIndexPageProps)
     redirect('/auth/login');
   }
 
-  const days = reportDays(await props.searchParams);
+  const search = await props.searchParams;
+  const days = reportDays(search);
   const t = await getTranslations({ locale, namespace: 'DashboardIndexPage' });
   const api = InferonApi.fromEnv();
   // Each report's failure costs its own band, never the page (AC6).
@@ -196,25 +200,30 @@ export default async function DashboardIndexPage(props: DashboardIndexPageProps)
     );
   }
 
-  if (summary.requests === 0) {
+  if (showsPreTraffic(summary.requests)) {
+    const pricing = await api.publicPricing().catch(() => null);
+    const models = pricing?.models.map(model => model.id) ?? FALLBACK_MODELS;
+    const params = resolveEstimateParams(search, models);
+    const estimate = await api.publicEstimate({
+      monthly_spend: params.spend,
+      model: params.model,
+      mix: params.mix,
+    }).catch(() => null);
     return (
       <>
         {header}
         <div className="mt-6">
-          <Card title={t('empty_title')} icon="activity">
-            <Empty label={t('empty_state')} />
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Link href="/dashboard/settings" className={buttonVariants()}>
-                {t('empty_connect')}
-              </Link>
-              <Link
-                href="/dashboard/providers"
-                className={buttonVariants({ variant: 'outline' })}
-              >
-                {t('empty_provider')}
-              </Link>
-            </div>
-          </Card>
+          <PreTrafficValue
+            locale={locale}
+            models={models}
+            spend={params.spend}
+            model={params.model}
+            mix={params.mix}
+            estimate={estimate}
+            hasProvider={Boolean(providers?.providers.length)}
+            canTest={providers?.role === 'owner'}
+            days={days}
+          />
         </div>
       </>
     );

@@ -217,6 +217,11 @@ fn spawn_workers(
                     Ok(n) => tracing::info!("payload retention: purged {n} row(s)"),
                     Err(e) => tracing::warn!("payload retention failed: {e}"),
                 }
+                match inferon::funnel::purge_expired(&pool).await {
+                    Ok(0) => {}
+                    Ok(n) => tracing::info!("funnel retention: purged {n} row(s)"),
+                    Err(e) => tracing::warn!("funnel retention failed: {e}"),
+                }
             }
         },
     );

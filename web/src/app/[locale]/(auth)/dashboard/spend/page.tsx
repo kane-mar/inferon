@@ -20,6 +20,9 @@ import { ShareAuditPanel } from '@/features/dashboard/ShareAuditPanel';
 import { SpendBreakdown } from '@/features/dashboard/SpendBreakdown';
 import { UsageChart } from '@/features/dashboard/UsageChart';
 import { WindowChip } from '@/features/dashboard/WindowChip';
+import { FunnelBeacon } from '@/features/demo/FunnelBeacon';
+import { SampleFindingsPreview } from '@/features/demo/SampleFindingsPreview';
+import { showsPreTraffic } from '@/features/onboarding/preTraffic';
 import { PageHeader } from '@/features/shell/PageHeader';
 import { CHART_METRICS, formatCompact, formatInt, spendRows } from '@/libs/dashboardMetrics';
 import { InferonApi } from '@/libs/InferonApi';
@@ -77,6 +80,20 @@ export default async function SpendReportPage(props: {
       api.auditShares(session.cookie),
       api.timeseries(days, 0, session.cookie),
     ]);
+
+  if (showsPreTraffic(summary.requests)) {
+    return (
+      <>
+        <PageHeader
+          title={heading('title_bar')}
+          action={<WindowChip days={days} />}
+        />
+        <div className="mt-6">
+          <SampleFindingsPreview locale={locale} />
+        </div>
+      </>
+    );
+  }
 
   const overall = quality.overall;
   const topModel = byModel.models[0];
@@ -141,6 +158,7 @@ export default async function SpendReportPage(props: {
 
   return (
     <>
+      <FunnelBeacon event="finding_viewed" auth />
       <PageHeader
         title={heading('title_bar')}
         action={(

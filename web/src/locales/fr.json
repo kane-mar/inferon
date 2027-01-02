@@ -8,7 +8,8 @@
     "dashboard": "Tableau de bord",
     "features": "Fonctionnalités",
     "source": "Code source",
-    "menu": "Menu"
+    "menu": "Menu",
+    "demo": "Démo"
   },
   "LocaleSwitcher": {
     "button_label": "Changer de langue"
@@ -18,7 +19,9 @@
     "title": "Sachez ce que chaque requête d’IA <important>coûte vraiment</important>.",
     "description": "Inferon LLMOps se place entre votre application et les fournisseurs d’IA. Il mesure chaque requête, protège votre budget et envoie le trafic vers des modèles moins chers: et votre client OpenAI actuel continue de fonctionner sans changement.",
     "primary_button": "Se connecter avec GitHub",
-    "secondary_button": "Voir le code source"
+    "secondary_button": "Voir le code source",
+    "demo_button": "Voir un audit d’exemple",
+    "estimate_button": "Estimer mes économies"
   },
   "Features": {
     "section_subtitle": "Fonctionnalités",
@@ -347,7 +350,19 @@
     "kind_breaker_cleared": "Disjoncteur réarmé",
     "kind_breaker_half_open": "Disjoncteur semi-ouvert",
     "kind_config_change": "Réglage modifié",
-    "kind_routing_event": "Routage"
+    "kind_routing_event": "Routage",
+    "value_funnel": "Tunnel de valeur",
+    "landing_views": "Vues de l’accueil",
+    "demo_views": "Vues de la démo",
+    "estimate_submits": "Estimations envoyées",
+    "finding_views": "Constats consultés",
+    "first_actions": "Premières actions",
+    "excluded_tenants": "Espaces sans membre exclus",
+    "time_to_value": "Temps jusqu’à la première valeur",
+    "signup_to_request": "Inscription → première requête",
+    "provider_to_request": "Fournisseur → première requête",
+    "signup_to_finding": "Inscription → constat",
+    "no_value_data": "Pas encore de données de valeur"
   },
   "ProvidersPage": {
     "title_bar": "Fournisseurs",
@@ -920,5 +935,71 @@
     "tokens": "Tokens",
     "ttft": "TTFT",
     "errors": "Erreurs"
+  },
+  "DemoPage": {
+    "meta_title": "Démo Inferon LLMOps",
+    "meta_description": "Un audit de coûts d’exemple et une estimation immédiate des économies.",
+    "title": "Voyez la valeur avant de connecter",
+    "subtitle": "Sept constats sur un trafic d’exemple",
+    "sample_badge": "Espace d’exemple · données fictives",
+    "sample_title": "Audit d’exemple",
+    "next_title": "Ce que nous corrigerions d’abord",
+    "next_1": "Basculer les appels simples vers le modèle moins cher",
+    "next_2": "Stabiliser les prompts pour activer le cache",
+    "next_3": "Arrêter les appels répétés et les boucles",
+    "estimate_title": "Estimer mes économies",
+    "cta": "Essayer sur votre trafic",
+    "open_dashboard": "Ouvrir le tableau de bord"
+  },
+  "Estimator": {
+    "spend_label": "Dépense mensuelle (USD)",
+    "model_label": "Modèle principal",
+    "mix_label": "Profil de charge",
+    "mix_small": "Prompts courts",
+    "mix_mixed": "Mixte",
+    "mix_tool_heavy": "Outils",
+    "show_estimate": "Voir l’estimation",
+    "monthly_recovery": "Économie mensuelle estimée",
+    "annual_recovery": "Économie annuelle estimée",
+    "estimate_note": "Estimation, pas un coût enregistré",
+    "estimate_error": "Impossible de calculer cette estimation",
+    "assumption_1": "Utilise les prix publics catalogue",
+    "assumption_2": "Suppose une charge et un mix stables",
+    "assumption_3": "Les économies réelles dépendent du trafic",
+    "lever_tier_pair": "Paires de modèles",
+    "lever_caching": "Cache",
+    "lever_pruning": "Élagage",
+    "lever_local": "Modèles locaux",
+    "lever_repeats": "Appels répétés"
+  },
+  "PreTraffic": {
+    "estimate_title": "Économie estimée",
+    "subtitle": "La valeur avant le trafic",
+    "connect_provider": "Connecter un fournisseur",
+    "settings_link": "Connecter votre SDK",
+    "preview_title": "Constats d’exemple",
+    "preview_badge": "Espace d’exemple · données fictives",
+    "preview_over": "Le modèle moins cher suffit aux appels simples",
+    "preview_misuse": "Texte simple sur un modèle frontière",
+    "preview_repeats": "Appels répétés et boucles",
+    "preview_link": "Voir l’audit d’exemple complet",
+    "top_controls": "Trois principaux leviers"
+  },
+  "TestRequest": {
+    "send": "Envoyer une requête test",
+    "sending": "Envoi…",
+    "failed": "Échec de la requête test",
+    "recorded": "Coût enregistré",
+    "model": "Modèle",
+    "latency": "Latence",
+    "tokens": "Prompt / completion",
+    "finding_cheaper": "Le modèle moins cher suffit",
+    "suggested": "Modèle suggéré",
+    "per_1000": "économisés par 1 000 appels",
+    "no_single_finding": "Aucun constat sur cet appel",
+    "collecting_repeats": "Appels répétés",
+    "collecting_cache": "Cache : collecte en cours",
+    "calls_left": "{count} appels restants",
+    "open_dashboard": "Ouvrir le tableau de bord"
   }
 }
