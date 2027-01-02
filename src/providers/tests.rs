@@ -473,3 +473,103 @@ async fn resolved_for_model_returns_every_provider_that_serves_the_model() {
         .unwrap()
         .is_empty());
 }
+
+#[test]
+fn http_probe_failures_classify_status_and_extract_upstream_message() {
+    let auth = http_probe_failure(401, "Unauthorized", r#"{"error":{"message":"Invalid API key provided"}}"#);
+    assert_eq!(auth.diagnosis, "auth");
+    assert_eq!(auth.status, Some(401));
+    assert_eq!(auth.error, "HTTP 401 Unauthorized: Invalid API key provided");
+
+    let missing = http_probe_failure(404, "Not Found", "");
+    assert_eq!(missing.diagnosis, "not_found");
+    assert_eq!(missing.error, "HTTP 404 Not Found");
+
+    let limited = http_probe_failure(429, "Too Many Requests", r#"{"message":"slow down"}"#);
+    assert_eq!(limited.diagnosis, "rate_limit");
+    assert!(limited.error.contains("slow down"));
+
+    assert_eq!(classify_probe_status(403), "forbidden");
+    assert_eq!(classify_probe_status(502), "server");
+    assert_eq!(classify_probe_status(418), "http");
+}
+
+#[test]
+fn upstream_body_is_trimmed_and_redacted() {
+    let failure = http_probe_failure(
+        401,
+        "Unauthorized",
+        r#"{"error":{"message":"bad key sk-secret-1234567890"}}"#,
+    )
+    .redact("sk-secret-1234567890");
+    assert_eq!(failure.error, "HTTP 401 Unauthorized: bad key [redacted]");
+
+    let long = format!("{{\"error\":\"{}\"}}", "x".repeat(1_000));
+    assert!(upstream_error_message(&long).unwrap().len() <= 300);
+}
+
+#[test]
+fn transport_chain_classifies_common_failures() {
+    assert_eq!(
+        classify_transport_chain("error trying to connect: dns error: failed to lookup address information"),
+        "dns"
+    );
+    assert_eq!(classify_transport_chain("operation timed out"), "timeout");
+    assert_eq!(classify_transport_chain("connection refused"), "connect");
+    assert_eq!(classify_transport_chain("invalid peer certificate"), "tls");
+    assert_eq!(classify_transport_chain("something else"), "transport");
+}
+
+#[tokio::test]
+async fn probe_models_reports_the_upstream_error_body() {
+    let host = axum::Router::new().route(
+        "/v1/models",
+        axum::routing::get(|| async {
+            (
+                axum::http::StatusCode::UNAUTHORIZED,
+                axum::Json(serde_json::json!({"error": {"message": "Invalid API key provided"}})),
+            )
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, host).await.unwrap() });
+
+    let provider = ResolvedProvider {
+        last_check_ok: None,
+        id: Uuid::nil(),
+        kind: "openai-compatible".to_string(),
+        base_url: format!("http://{addr}/v1"),
+        api_key: "sk-bad".to_string(),
+        metadata: Default::default(),
+    };
+    let failure = probe_models(&reqwest::Client::new(), &provider).await.unwrap_err();
+
+    assert_eq!(failure.diagnosis, "auth");
+    assert_eq!(failure.status, Some(401));
+    assert!(failure.error.contains("Invalid API key provided"));
+}
+
+#[tokio::test]
+async fn probe_models_reports_a_non_json_success_as_invalid_response() {
+    let host = axum::Router::new().route(
+        "/v1/models",
+        axum::routing::get(|| async { "<html>not a model API</html>" }),
+    );
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, host).await.unwrap() });
+
+    let provider = ResolvedProvider {
+        last_check_ok: None,
+        id: Uuid::nil(),
+        kind: "openai-compatible".to_string(),
+        base_url: format!("http://{addr}/v1"),
+        api_key: "sk-bad".to_string(),
+        metadata: Default::default(),
+    };
+    let failure = probe_models(&reqwest::Client::new(), &provider).await.unwrap_err();
+
+    assert_eq!(failure.diagnosis, "invalid_response");
+    assert!(failure.error.contains("not a model API"));
+}

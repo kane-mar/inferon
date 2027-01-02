@@ -288,11 +288,23 @@ pub async fn tenant_provider_probe(
         api_key: key,
         metadata: body.metadata,
     };
-    match fetch_provider_models(&state, &resolved).await {
-        Ok(models) => json_ok(json!({ "ok": true, "models": models })),
-        Err(e) => {
-            tracing::warn!("provider probe failed: {e}");
-            json_ok(json!({ "ok": false, "models": [], "error": e }))
+    match crate::providers::probe_models(&state.http_client, &resolved).await {
+        Ok(models) => json_ok(json!({
+            "ok": true,
+            "status": 200,
+            "diagnosis": null,
+            "models": models,
+            "error": null,
+        })),
+        Err(failure) => {
+            tracing::warn!(diagnosis = failure.diagnosis, "provider probe failed: {}", failure.error);
+            json_ok(json!({
+                "ok": false,
+                "status": failure.status,
+                "diagnosis": failure.diagnosis,
+                "models": [],
+                "error": failure.error,
+            }))
         }
     }
 }
@@ -317,61 +329,38 @@ pub async fn tenant_provider_test(
         }
         Err(e) => return internal(e.to_string()),
     };
-    let url = format!("{}/models", provider.base_url.trim_end_matches('/'));
-    let mut probe = state
-        .http_client
-        .get(&url)
-        .timeout(std::time::Duration::from_secs(10));
-    for (header, value) in crate::providers::auth_headers(&provider.kind, &provider.api_key, &provider.metadata) {
-        probe = probe.header(header, value);
-    }
-    if let Some(org) = &provider.metadata.org {
-        probe = probe.header("OpenAI-Organization", org);
-    }
-    for (header, value) in &provider.metadata.headers {
-        probe = probe.header(header, value);
-    }
-    let probe = probe.send().await;
-    match probe {
-        Ok(response) => {
-            let status = response.status();
-            // A successful probe is also a model sync: cache what the host
-            // advertises so the dashboard and the proxy can route by model.
-            let mut models = 0usize;
-            if status.is_success() {
-                if let Ok(body) = response.json::<Value>().await {
-                    let ids = crate::providers::parse_model_ids(&body);
-                    models = ids.len();
-                    if let Err(e) = state.provider_store.record_models(provider_id, &ids).await {
-                        tracing::warn!("provider model sync failed for {provider_id}: {e}");
-                    } else {
-                        state.hotpath.invalidate(tenant_id);
-                    }
-                }
+    match crate::providers::probe_models(&state.http_client, &provider).await {
+        Ok(ids) => {
+            let models = ids.len();
+            if let Err(e) = state.provider_store.record_models(provider_id, &ids).await {
+                tracing::warn!("provider model sync failed for {provider_id}: {e}");
+            } else {
+                state.hotpath.invalidate(tenant_id);
             }
             let _ = state
                 .provider_store
-                .record_check(tenant_id, provider_id, status.is_success())
+                .record_check(tenant_id, provider_id, true)
                 .await;
             json_ok(json!({
-                "ok": status.is_success(),
-                "status": status.as_u16(),
+                "ok": true,
+                "status": 200,
                 "models": models,
-                // Diagnosis for a failure: the upstream's HTTP status.
-                "error": (!status.is_success()).then(|| format!("upstream returned {status}")),
+                "diagnosis": null,
+                "error": null,
             }))
         }
-        Err(e) => {
-            tracing::warn!("provider probe failed for {provider_id}: {e}");
+        Err(failure) => {
+            tracing::warn!(provider_id = %provider_id, diagnosis = failure.diagnosis, "provider probe failed: {}", failure.error);
             let _ = state
                 .provider_store
                 .record_check(tenant_id, provider_id, false)
                 .await;
             json_ok(json!({
                 "ok": false,
-                "status": null,
+                "status": failure.status,
                 "models": 0,
-                "error": format!("unreachable: {e}"),
+                "diagnosis": failure.diagnosis,
+                "error": failure.error,
             }))
         }
     }

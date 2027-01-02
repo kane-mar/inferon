@@ -617,7 +617,13 @@ export type ProvidersResponse = {
 };
 
 /** Result of probing an unsaved provider config (ITEM-051). */
-export type ProviderProbeResult = { ok: boolean; models: string[]; error?: string };
+export type ProviderProbeResult = {
+  ok: boolean;
+  status?: number | null;
+  diagnosis?: string | null;
+  models: string[];
+  error?: string | null;
+};
 
 export type NewProvider = {
   kind: string;
@@ -642,7 +648,9 @@ export type ProviderTest = {
   status: number | null;
   /** ITEM-061/UX: models discovered by a successful probe. */
   models?: number;
-  /** Diagnosis when the probe failed (upstream status or transport error). */
+  /** Useful failure category: auth, not_found, dns, connect, timeout… */
+  diagnosis?: string | null;
+  /** The actual upstream or transport error text. */
   error?: string | null;
 };
 

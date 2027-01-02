@@ -201,10 +201,121 @@ pub(crate) fn parse_model_ids(body: &serde_json::Value) -> Vec<String> {
 /// OpenAI-compatible list). Shared by the dashboard probe and the edge node, so
 /// an on-prem node discovers the models its local server actually serves rather
 /// than the cloud's catalog (ITEM-070 follow-up).
-pub(crate) async fn fetch_models(
+/// Why a provider probe failed, plus the actual text to show the user.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ProbeFailure {
+    pub diagnosis: &'static str,
+    pub status: Option<u16>,
+    pub error: String,
+}
+
+impl ProbeFailure {
+    pub(crate) fn redact(mut self, secret: &str) -> Self {
+        if !secret.is_empty() {
+            self.error = self.error.replace(secret, "[redacted]");
+        }
+        self
+    }
+}
+
+pub(crate) fn classify_probe_status(status: u16) -> &'static str {
+    match status {
+        401 => "auth",
+        403 => "forbidden",
+        404 => "not_found",
+        408 | 504 => "timeout",
+        429 => "rate_limit",
+        500..=599 => "server",
+        _ => "http",
+    }
+}
+
+pub(crate) fn classify_transport_chain(chain: &str) -> &'static str {
+    let lower = chain.to_ascii_lowercase();
+    if lower.contains("dns") || lower.contains("failed to lookup") || lower.contains("name or service not known") {
+        "dns"
+    } else if lower.contains("timed out") || lower.contains("timeout") {
+        "timeout"
+    } else if lower.contains("certificate") || lower.contains("tls") || lower.contains("handshake") {
+        "tls"
+    } else if lower.contains("connection refused")
+        || lower.contains("connect")
+        || lower.contains("unreachable")
+    {
+        "connect"
+    } else {
+        "transport"
+    }
+}
+
+fn excerpt(text: &str) -> String {
+    let normalized = text
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    normalized.chars().take(300).collect()
+}
+
+/// The provider's own explanation from an error body, bounded to 300 chars.
+pub(crate) fn upstream_error_message(body: &str) -> Option<String> {
+    let trimmed = body.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if let Ok(value) = serde_json::from_str::<serde_json::Value>(trimmed) {
+        for pointer in ["/error/message", "/message", "/detail"] {
+            if let Some(message) = value
+                .pointer(pointer)
+                .and_then(serde_json::Value::as_str)
+                .map(str::trim)
+                .filter(|message| !message.is_empty())
+            {
+                return Some(excerpt(message));
+            }
+        }
+        if let Some(message) = value
+            .get("error")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|message| !message.is_empty())
+        {
+            return Some(excerpt(message));
+        }
+    }
+    let text = excerpt(trimmed);
+    (!text.is_empty()).then_some(text)
+}
+
+pub(crate) fn http_probe_failure(status: u16, canonical: &str, body: &str) -> ProbeFailure {
+    let diagnosis = classify_probe_status(status);
+    let error = match upstream_error_message(body) {
+        Some(message) => format!("HTTP {status} {canonical}: {message}"),
+        None => format!("HTTP {status} {canonical}"),
+    };
+    ProbeFailure { diagnosis, status: Some(status), error }
+}
+
+pub(crate) fn transport_probe_failure(error: &reqwest::Error) -> ProbeFailure {
+    use std::error::Error as StdError;
+    let mut parts: Vec<String> = Vec::new();
+    let mut current: Option<&(dyn StdError + 'static)> = Some(error);
+    while let Some(err) = current {
+        let text = err.to_string();
+        if !parts.iter().any(|part| part == &text) {
+            parts.push(text);
+        }
+        current = err.source();
+    }
+    let chain = excerpt(&parts.join(": "));
+    let diagnosis = classify_transport_chain(&chain);
+    ProbeFailure { diagnosis, status: None, error: chain }
+}
+
+/// Probe `<base>/models`, returning the provider's actual explanation on failure.
+pub(crate) async fn probe_models(
     client: &reqwest::Client,
     provider: &ResolvedProvider,
-) -> Result<Vec<String>, String> {
+) -> Result<Vec<String>, ProbeFailure> {
     let url = format!("{}/models", provider.base_url.trim_end_matches('/'));
     let mut request = client
         .get(&url)
@@ -218,12 +329,32 @@ pub(crate) async fn fetch_models(
     for (header, value) in &provider.metadata.headers {
         request = request.header(header, value);
     }
-    let response = request.send().await.map_err(|e| e.to_string())?;
-    if !response.status().is_success() {
-        return Err(format!("upstream returned {}", response.status()));
+    let response = request
+        .send()
+        .await
+        .map_err(|e| transport_probe_failure(&e).redact(&provider.api_key))?;
+    let status = response.status();
+    let canonical = status.canonical_reason().unwrap_or("Error");
+    let body = response.text().await.unwrap_or_default();
+    if !status.is_success() {
+        return Err(http_probe_failure(status.as_u16(), canonical, &body).redact(&provider.api_key));
     }
-    let body: serde_json::Value = response.json().await.map_err(|e| e.to_string())?;
-    Ok(parse_model_ids(&body))
+    let parsed: serde_json::Value = serde_json::from_str(&body).map_err(|_| {
+        ProbeFailure {
+            diagnosis: "invalid_response",
+            status: Some(status.as_u16()),
+            error: format!("Response was not valid JSON: {}", excerpt(&body)),
+        }
+        .redact(&provider.api_key)
+    })?;
+    Ok(parse_model_ids(&parsed))
+}
+
+pub(crate) async fn fetch_models(
+    client: &reqwest::Client,
+    provider: &ResolvedProvider,
+) -> Result<Vec<String>, String> {
+    probe_models(client, provider).await.map_err(|failure| failure.error)
 }
 
 /// `…` + the last 4 characters of a key, for display — never the whole key.

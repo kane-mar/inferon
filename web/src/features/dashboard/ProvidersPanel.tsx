@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { errorMessage } from '@/libs/errors';
 import { InferonApi } from '@/libs/InferonApi';
+import { diagnosisKey } from '@/libs/providerDiagnosis';
 import { cn } from '@/utils/Helpers';
 import { FIELD_INPUT, MONO_FIELD_INPUT } from './formStyles';
 import { ProviderModels } from './ProviderModels';
@@ -190,7 +191,7 @@ export const ProvidersPanel = (props: {
   const [key, setKey] = useState('');
   const [org, setOrg] = useState('');
   const [headers, setHeaders] = useState('');
-  const [probe, setProbe] = useState<{ status: 'testing' | 'ok' | 'error'; message: string } | null>(null);
+  const [probe, setProbe] = useState<{ status: 'testing' | 'ok' | 'error'; message: string; detail?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tested, setTested] = useState<Record<string, ProviderTest | 'pending'>>({});
@@ -237,10 +238,18 @@ export const ProvidersPanel = (props: {
       setProbe(
         result.ok
           ? { status: 'ok', message: t('probe_ok', { count: result.models.length }) }
-          : { status: 'error', message: result.error ?? t('probe_failed') },
+          : {
+              status: 'error',
+              message: t(diagnosisKey(result.diagnosis) as 'diagnosis_http'),
+              detail: result.error ?? undefined,
+            },
       );
     } catch (cause) {
-      setProbe({ status: 'error', message: errorMessage(cause, t('probe_failed')) });
+      setProbe({
+        status: 'error',
+        message: t('probe_failed'),
+        detail: errorMessage(cause, t('probe_failed')),
+      });
     }
   };
 
@@ -306,10 +315,15 @@ export const ProvidersPanel = (props: {
     try {
       const result = await InferonApi.sameOrigin().testProvider(providerId);
       setTested(previous => ({ ...previous, [providerId]: result }));
-    } catch {
+    } catch (cause) {
       setTested(previous => ({
         ...previous,
-        [providerId]: { ok: false, status: null, error: t('probe_failed') },
+        [providerId]: {
+          ok: false,
+          status: null,
+          diagnosis: 'http',
+          error: errorMessage(cause, t('probe_failed')),
+        },
       }));
     }
   };
@@ -458,16 +472,24 @@ export const ProvidersPanel = (props: {
               {probe?.status === 'testing' ? t('testing') : t('test_connection')}
             </Button>
             {probe && probe.status !== 'testing' && (
-              <span
-                className={cn(
-                  'text-sm',
-                  probe.status === 'ok'
-                    ? `text-success`
-                    : 'text-destructive',
+              <div className="min-w-0 text-sm">
+                <div
+                  className={cn(
+                    probe.status === 'ok' ? 'text-success' : 'text-destructive',
+                  )}
+                >
+                  {probe.message}
+                </div>
+                {probe.detail && (
+                  <div className="
+                    mt-1 font-mono text-xs wrap-break-word whitespace-pre-wrap
+                    text-destructive
+                  "
+                  >
+                    {probe.detail}
+                  </div>
                 )}
-              >
-                {probe.message}
-              </span>
+              </div>
             )}
           </div>
         </form>
@@ -615,7 +637,11 @@ export const ProvidersPanel = (props: {
                           )}
                           <HealthPill
                             state={healthOf(result, provider.last_check_ok)}
-                            title={provider.last_check_at ?? undefined}
+                            title={
+                              result && result !== 'pending' && !result.ok
+                                ? result.error ?? undefined
+                                : provider.last_check_at ?? undefined
+                            }
                           />
                           {provider.breaker && provider.breaker.state !== 'healthy' && (
                             <Chip className="bg-warning/15 text-warning">
@@ -699,19 +725,24 @@ export const ProvidersPanel = (props: {
                       <div
                         className={cn(
                           'border-t px-4 py-2 text-xs',
-                          result.ok
-                            ? `text-success`
-                            : 'text-destructive',
+                          result.ok ? 'text-success' : 'text-destructive',
                         )}
                       >
-                        <span className="font-medium">
-                          {t('test_result')}
-                          :
-                          {' '}
-                        </span>
-                        {result.ok
-                          ? t('test_ok', { count: result.models ?? 0 })
-                          : t('test_failed', { error: result.error ?? t('unreachable') })}
+                        <div className="font-medium">
+                          {`${t('test_result')}: `}
+                          {result.ok
+                            ? t('test_ok', { count: result.models ?? 0 })
+                            : t(diagnosisKey(result.diagnosis) as 'diagnosis_http')}
+                        </div>
+                        {!result.ok && result.error && (
+                          <div className="
+                            mt-1 font-mono text-xs wrap-break-word
+                            whitespace-pre-wrap text-destructive
+                          "
+                          >
+                            {`${t('actual_error')}: ${result.error}`}
+                          </div>
+                        )}
                       </div>
                     )}
 
