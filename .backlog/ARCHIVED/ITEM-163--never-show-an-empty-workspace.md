@@ -38,3 +38,13 @@ screen after signup must estimate the prize and show the next step.
 findings or statement math, paid onboarding.
 
 **Source:** PO direction, 2026-12-31 — front-loaded value for external users.
+
+---
+
+## Delivered (2027-01-02)
+
+- **Pre-traffic value screen** (`PreTrafficValue`, `SavingsEstimator`, `SampleFindingsPreview`): a zero-trace `/dashboard` shows the tailored estimator (monthly/annual + five levers), the top three ranked controls, and a clearly labelled sample findings preview; `/dashboard/spend` shows the sample findings preview instead of zeros. Preview data stays in `features/demo/sampleAudit.ts` and never enters real aggregates or public reports.
+- **Transition** is explicit (`showsPreTraffic(requests)`): once the first real trace exists, the normal Overview/Bill render and the preview disappears. Estimate inputs stay in the URL query (`monthly_spend`, `model`, `mix`, `days`) so reloads keep the result; the form also preserves `days`.
+- **CTA**: when a provider exists and the caller is an owner, `TestRequest` (ITEM-164) is the primary action; otherwise the CTA connects a provider. Members do not see the owner-only test action.
+- **Tests**: `preTraffic.test.ts` covers the zero→first-trace switch and top-three lever ranking; Rust estimator tests cover the shared math; i18n/minimal-copy/contrast/design-language checks pass.
+- **Live (v0.1.14/v0.1.15)**: temporary zero-trace workspace dashboard 200 in 0.75s with Estimated recovery, Top three controls, Sample findings and sample badge; Bill 200 with sample preview; no-provider test request answered typed `400 no_provider`; temp workspace/user cleaned up.

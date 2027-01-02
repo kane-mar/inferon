@@ -39,3 +39,13 @@ we cannot prove the slices work or see where they fail.
 the first-party funnel.
 
 **Source:** PO direction, 2026-12-31 — front-loaded value for external users.
+
+---
+
+## Delivered (2027-01-02)
+
+- **Storage**: migration `062_funnel_events.sql` adds `funnel_events` (event, occurred_at, anonymous visitor_id, tenant_id) with idempotent indexes; 180-day bounded purge wired into the retention worker (`funnel::purge_expired`).
+- **Ingestion**: public `POST /v1/public/events` accepts only `landing_view`, `demo_view`, `estimate_submit` with an 8–64 char printable visitor id and a 250ms per-visitor throttle; signed-in `POST /v1/dashboard/api/events` accepts only `finding_viewed`, deduplicated to the first per workspace. Beacons are mounted on landing, `/demo` (view + submitted estimate) and the Bill page.
+- **Operator view**: `operator_activation` now returns `value_funnel` (counts + step conversion rates) and `time_to_value` (human-owned workspaces only, medians from signup/provider to first request and signup to finding view, plus first control actions), and `excluded_unowned_tenants`; the operator console renders a Value funnel card (counts + rates) and a Time to first value card. Metric definitions are recorded in `wiki/llm-inference/inferon-activation-metrics.md`.
+- **Tests**: `src/funnel.rs` pure tests for closed event sets, visitor validation, counts/rates (zero denominators → null) and beacon throttling; dashboard validation/auth test.
+- **Live (v0.1.14/v0.1.15)**: valid public beacons 200, invalid event/visitor 400, tenant event 200 and anonymous 401; `operator_activation` 200 with `value_funnel` counts (`landing_views: 1`, `finding_views: 1`), rates, `time_to_value` fields and `excluded_unowned_tenants`; operator page 200 rendering Value funnel, Time to first value, Landing views, Finding views, Sign-up → finding and Excluded unowned workspaces; first live deploy exposed `config_audit.created_at` and was fixed to `recorded_at` in v0.1.15.

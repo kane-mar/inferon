@@ -42,3 +42,13 @@ payment/checkout.
 
 **Source:** PO direction, 2026-12-31 — "the value needs to be front loaded, not
 backloaded; show value immediately; key to attracting external users."
+
+---
+
+## Delivered (2027-01-02)
+
+- **Pure estimator** (`src/estimator.rs`, 7 tests): monthly spend (bounded 0–1B), model and mix (`small`/`mixed`/`tool_heavy`) → monthly/annual recoverable USD split across `tier_pair`, `caching`, `pruning`, `local`, `repeats`; rates come from `cost::price_for` / `router` pairs, no duplicated prices; total capped at 60% of spend and never negative.
+- **Public APIs**: `GET /v1/public/estimate` (invalid spend/mix → typed 400) and `GET /v1/public/pricing` (model list + list prices from the cost table).
+- **Public `/demo`** renders the existing `AuditCards` against a clearly labelled sample workspace (all seven findings), a top-next-actions card, and the estimator form/result with assumptions and URL query parameters. Landing hero and header link to the demo/estimate.
+- **Gates**: Rust 692 tests + clippy; web 240 unit tests, tsc/eslint/i18n/knip, `next build --webpack`; EN/FR.
+- **Live (v0.1.14/v0.1.15)**: `/demo` 200 with sample badge + seven findings + estimator; `/v1/public/estimate?monthly_spend=2500&model=gpt-4o&mix=small` 200 → `$1500.00/mo`, `$18000.00/yr` across all five levers; `/v1/public/pricing` 200 (6 models); invalid mix/spend 400; landing shows Demo + estimate/sample links.

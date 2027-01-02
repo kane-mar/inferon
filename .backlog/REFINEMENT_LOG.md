@@ -1,5 +1,18 @@
 # Refinement Log
 
+## 2027-01-02 — ITEM-162..165 delivered: front-loaded value, first-request proof and activation funnel
+
+Delivered the full pullable slice. ITEM-162: public `/demo` with sample audit and the pure
+`src/estimator.rs` estimate API (`/v1/public/estimate`, `/v1/public/pricing`). ITEM-163:
+zero-trace workspaces see a tailored estimate, top three controls and a labelled sample
+preview on Overview/Bill instead of empty cards. ITEM-164: owner-only one-click test
+request through the real proxy seam (`proxy_for_tenant`), returning recorded cost/model/
+latency plus single-call findings and collecting counters. ITEM-165: migration 062
+`funnel_events`, privacy-safe public/tenant beacons, 180-day retention and an operator
+value funnel with counts, conversion rates and time-to-first-value medians. Gates: Rust
+692 + clippy; web 240 tests + build; live verified on v0.1.14/v0.1.15. The gated block is
+untouched; the pullable region is empty again.
+
 ## 2026-12-31 — front-loaded value captured as the pullable slice (ITEM-162..165)
 
 PO direction after the alignment review: Inferon's value is back-loaded (signup →

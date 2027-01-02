@@ -40,3 +40,13 @@ through the proxy with an immediate reading of its cost and waste.
 loads, automatic SDK installation.
 
 **Source:** PO direction, 2026-12-31 — front-loaded value for external users.
+
+---
+
+## Delivered (2027-01-02)
+
+- **Backend**: `proxy_for_tenant` seam lets the dashboard run a request through the same real proxy path (auth, rate limits, routing, trace, cost) without inventing a second inference path. `POST /v1/dashboard/api/onboarding/test-request` (owner-only) chooses the default provider's default enabled advertised model, sends one capped completion (`max_tokens: 32`, non-streaming), waits for the trace row, and returns `{ok, trace: {id, model, prompt_tokens, completion_tokens, cost_usd, latency_ms, ttft_ms}, findings, collecting}`.
+- **Findings**: `single_request_findings` reports a cheaper-tier fit (with per-call and per-1,000-call savings) when the model has a cheaper partner and the call is small; `collecting` reports repeats remaining from the workspace loop threshold and cache as still collecting. Provider failures return the real upstream message with `ok: false` — no fake success.
+- **UI**: `TestRequest` client component on the zero-trace Overview and Settings (owner + provider present), showing recorded cost, model, latency, tokens, findings, collecting state and an Open dashboard link.
+- **Tests**: pure model picker and findings tests; proxy seam shared with existing proxy tests; dashboard gating test (401 anonymous, 403 member).
+- **Live (v0.1.14/v0.1.15)**: clean temporary workspace with cloned DeepSeek provider → `ok: true`, trace `deepseek-flash`, 34/14 tokens, recorded cost `$0.000017`, 605ms, collecting repeats remaining 4 + cache; temp workspace with no provider → typed 400; the production workspace's configured tenant tier pair pointing at an unreachable local qwen model returned the real upstream 400 error honestly instead of a fake success.
