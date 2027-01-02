@@ -3,7 +3,7 @@
 
 import type { KeyRow, ModelRow } from './InferonApi';
 import { describe, expect, it } from 'vitest';
-import { MAX_ACTIONS, nextActions, safetyVerdicts, topDrivers, worstTone } from './dashboardDecision';
+import { actionStepVariant, MAX_ACTIONS, nextActions, safetyVerdicts, topDrivers, worstTone } from './dashboardDecision';
 
 const summary = (overrides: Partial<Parameters<typeof nextActions>[0]['summary']> = {}) => ({
   requests: 100,
@@ -339,5 +339,35 @@ describe('worstTone', () => {
     expect(worstTone(['warn', 'bad'])).toBe('bad');
     expect(worstTone(['unset'])).toBe('unset');
     expect(worstTone([])).toBe('neutral');
+  });
+});
+
+describe('actionStepVariant', () => {
+  const action = (kind: Parameters<typeof actionStepVariant>[0]['kind'], cause?: string) => ({
+    kind,
+    severity: 1 as const,
+    amount: 0,
+    count: 0,
+    href: '/dashboard',
+    ...(cause ? { cause } : {}),
+  });
+
+  it('maps every action kind to its step list variant', () => {
+    expect(actionStepVariant(action('errors'))).toBe('errors');
+    expect(actionStepVariant(action('latency'))).toBe('latency');
+    expect(actionStepVariant(action('breaker'))).toBe('breaker');
+    expect(actionStepVariant(action('budget'))).toBe('budget');
+    expect(actionStepVariant(action('keys'))).toBe('keys');
+    expect(actionStepVariant(action('waste'))).toBe('waste_tier');
+    expect(actionStepVariant(action('waste', 'cache_miss_system_prompt'))).toBe('waste_cache');
+  });
+
+  it('splits lint findings by the rule that caused them', () => {
+    expect(actionStepVariant(action('lint', 'repeated_system_prompt'))).toBe('lint_repeated_system');
+    expect(actionStepVariant(action('lint', 'duplicate_turns'))).toBe('lint_duplicate');
+    expect(actionStepVariant(action('lint', 'duplicate_turns_pruned'))).toBe('lint_duplicate_pruned');
+    expect(actionStepVariant(action('lint', 'oversized_schema'))).toBe('lint_schema');
+    expect(actionStepVariant(action('lint', 'boilerplate'))).toBe('lint_boilerplate');
+    expect(actionStepVariant(action('lint'))).toBe('lint_boilerplate');
   });
 });

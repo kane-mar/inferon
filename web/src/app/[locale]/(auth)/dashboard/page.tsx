@@ -17,7 +17,7 @@ import { FALLBACK_MODELS, resolveEstimateParams } from '@/features/demo/estimato
 import { showsPreTraffic } from '@/features/onboarding/preTraffic';
 import { PreTrafficValue } from '@/features/onboarding/PreTrafficValue';
 import { PageHeader } from '@/features/shell/PageHeader';
-import { nextActions, safetyVerdicts, topDrivers, worstTone } from '@/libs/dashboardDecision';
+import { actionStepVariant, nextActions, safetyVerdicts, topDrivers, worstTone } from '@/libs/dashboardDecision';
 import {
   centsToUsd,
   errorRatePct,
@@ -410,30 +410,76 @@ export default async function DashboardIndexPage(props: DashboardIndexPageProps)
             ? <Empty label={t('next_none')} />
             : (
                 <ul className="divide-y">
-                  {actions.map(action => (
-                    <li
-                      key={action.kind}
-                      className="
-                        flex flex-wrap items-center justify-between gap-3 py-3
-                      "
-                    >
-                      <div className="space-y-0.5">
-                        <div className="text-sm font-medium">
-                          {t(`decision_${action.kind}`)}
+                  {actions.map((action) => {
+                    const variant = actionStepVariant(action);
+                    return (
+                      <li key={`${action.kind}-${variant}`} className="py-3">
+                        <div className="
+                          flex flex-wrap items-center justify-between gap-3
+                        "
+                        >
+                          <div className="space-y-0.5">
+                            <div className="text-sm font-medium">
+                              {t(`decision_${action.kind}`)}
+                            </div>
+                            <div className="text-sm">{t(adviceKey(action))}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {evidence(action)}
+                            </div>
+                          </div>
+                          <Link
+                            href={action.href}
+                            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                          >
+                            {t(ctaKey(action))}
+                          </Link>
                         </div>
-                        <div className="text-sm">{t(adviceKey(action))}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {evidence(action)}
-                        </div>
-                      </div>
-                      <Link
-                        href={action.href}
-                        className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                      >
-                        {t(ctaKey(action))}
-                      </Link>
-                    </li>
-                  ))}
+                        <details className="group mt-2">
+                          <summary
+                            className="
+                              inline-flex cursor-pointer list-none items-center
+                              gap-1 text-xs font-medium text-accent-ink
+                              hover:underline
+                              [&::-webkit-details-marker]:hidden
+                            "
+                          >
+                            <span className="group-open:hidden">{t('more')}</span>
+                            <span className="
+                              hidden
+                              group-open:inline
+                            "
+                            >
+                              {t('less')}
+                            </span>
+                          </summary>
+                          <ol className="
+                            mt-2 space-y-1.5 rounded-md border bg-panel/50 p-3
+                            text-sm
+                          "
+                          >
+                            {[1, 2, 3].map(index => (
+                              <li key={index} className="flex gap-2">
+                                <span
+                                  aria-hidden
+                                  className="
+                                    flex size-5 shrink-0 items-center
+                                    justify-center rounded-full bg-card text-xs
+                                    font-medium text-muted-foreground
+                                    tabular-nums
+                                  "
+                                >
+                                  {index}
+                                </span>
+                                <span>
+                                  {t(`step_${variant}_${index}` as 'step_errors_1')}
+                                </span>
+                              </li>
+                            ))}
+                          </ol>
+                        </details>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
         </Card>

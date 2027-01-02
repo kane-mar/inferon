@@ -43,6 +43,51 @@ export type NextAction = {
   cause?: string;
 };
 
+export type ActionStepVariant
+  = | 'errors'
+    | 'latency'
+    | 'breaker'
+    | 'budget'
+    | 'keys'
+    | 'waste_tier'
+    | 'waste_cache'
+    | 'lint_repeated_system'
+    | 'lint_duplicate'
+    | 'lint_duplicate_pruned'
+    | 'lint_schema'
+    | 'lint_boilerplate';
+
+/** Which step-by-step list to expand under an action. */
+export function actionStepVariant(action: NextAction): ActionStepVariant {
+  switch (action.kind) {
+    case 'errors':
+      return 'errors';
+    case 'latency':
+      return 'latency';
+    case 'breaker':
+      return 'breaker';
+    case 'budget':
+      return 'budget';
+    case 'keys':
+      return 'keys';
+    case 'waste':
+      return action.cause === 'cache_miss_system_prompt' ? 'waste_cache' : 'waste_tier';
+    case 'lint':
+      switch (action.cause) {
+        case 'repeated_system_prompt':
+          return 'lint_repeated_system';
+        case 'duplicate_turns':
+          return 'lint_duplicate';
+        case 'duplicate_turns_pruned':
+          return 'lint_duplicate_pruned';
+        case 'oversized_schema':
+          return 'lint_schema';
+        default:
+          return 'lint_boilerplate';
+      }
+  }
+}
+
 export type DecisionConfig = Pick<TenantConfig, 'budget_limit_cents' | 'current_spend_cents'> & {
   /** The pruning policy in force; pruned duplicate turns are not actionable. */
   prune?: Pick<PrunePolicy, 'enabled' | 'drop_duplicate_turns'> | null;
