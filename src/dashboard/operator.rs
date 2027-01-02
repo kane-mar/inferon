@@ -205,7 +205,7 @@ pub async fn operator_activation(
          LEFT JOIN (SELECT tenant_id, MIN(occurred_at) AS viewed_at FROM funnel_events
                      WHERE event = 'finding_viewed' GROUP BY 1) v
                 ON v.tenant_id = c.id
-         LEFT JOIN (SELECT tenant_id, MIN(created_at) AS action_at FROM config_audit GROUP BY 1) a
+         LEFT JOIN (SELECT tenant_id, MIN(recorded_at) AS action_at FROM config_audit GROUP BY 1) a
                 ON a.tenant_id = c.id",
     )
     .bind(days)
